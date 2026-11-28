@@ -8,6 +8,7 @@ from eta.providers.odpt.client import ODPTClient
 from eta.providers.odpt.provider import ODPTJSONProvider, ODPTGTFSProvider
 from eta.storage.base import StaticDB
 from eta.storage.sqlite import SQLiteStaticDB
+from eta.errors import SourceNotFoundError
 
 PROVIDERS: dict[str, Callable[[ODPTClient], Provider]] = {
     "odpt_json": ODPTJSONProvider,
@@ -28,6 +29,9 @@ class AppContext:
         return list(PROVIDERS)
 
     async def provider(self: Self, source_id: str) -> Provider:
+
+        if source_id not in PROVIDERS:
+            raise SourceNotFoundError(f"{source_id} not found")
 
         if source_id not in self._providers:
             if self._client is None:

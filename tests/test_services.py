@@ -4,6 +4,7 @@ import pytest
 
 from eta import services, errors
 from eta.models import Source, Operator, Stop
+from eta.errors import SourceNotFoundError
 
 pytestmark = pytest.mark.anyio
 
@@ -69,6 +70,9 @@ class FakeContext:
         return list(self._providers)
 
     async def provider(self: Self, source_id: str) -> FakeProvider:
+
+        if source_id not in self._providers:
+            raise SourceNotFoundError(f"{source_id} not found")
 
         return self._providers[source_id]
 

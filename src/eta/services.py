@@ -1,6 +1,5 @@
 from eta.models import Source, Operator
 from eta.context import Context
-from eta.errors import SourceNotFoundError
 
 async def get_sources(context: Context) -> list[Source]:
 
