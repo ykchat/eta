@@ -3,8 +3,8 @@ from typing import Self
 from eta import config
 from eta.models import Operator, Stop
 from eta.providers.odpt.client import ODPTClient
-from eta.schemas.odpt import ODPTOperator
-from eta.schemas.gtfs_jp import GTFSTranslation, GTFSAgency, GTFSStop
+from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
+from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
 from eta.schemas.feeds import ODPTGTFSFeed, ODPTGTFSFeeds
 
 GTFS_FEEDS_FILE_NAME = "odpt_gtfs.toml"
@@ -31,9 +31,84 @@ class ODPTJSONProvider:
 
         return Operator(id=operator.id, name=operator.name(), titles=titles)
 
-    async def get_stops(self: Self) -> list[Stop]:
+    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
 
-        raise NotImplementedError("odpt_json does not support stops yet")
+        if operator is None:
+            target_operators = await self.get_operators()
+        else:
+            target_operators = [operator]
+
+        stops: list[Stop] = []
+        for target_operator in target_operators:
+            poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": target_operator.id})
+            stops.extend(ODPTJSONProvider.build_stops(target_operator, poles))
+
+        return stops
+
+    @classmethod
+    def build_stops(cls: type[Self], operator: Operator, poles: list[ODPTBusstopPole]) -> list[Stop]:
+
+        stations: dict[str, Stop] = {}    # 停留所
+        platforms: list[Stop] = []        # 標柱
+
+        for pole in poles:
+
+            platform = cls.build_stop(operator, pole)
+            platforms.append(platform)
+
+            parent_id = platform.parent_id
+            if parent_id is None:
+                raise ValueError(f"{platform.id} has no parent")
+            stations[parent_id] = cls.build_parent(platform, stations.get(parent_id))
+
+        stops: list[Stop] = []
+        stops.extend(stations.values())
+        stops.extend(platforms)
+
+        return stops
+
+    @classmethod
+    def build_titles(cls: type[Self], pole: ODPTBusstopPole) -> dict[str, str]:
+
+        titles = dict(pole.titles or {})
+        if pole.title:
+            titles.setdefault("ja", pole.title)
+        if pole.kana:
+            titles.setdefault("ja-Hrkt", pole.kana)
+
+        return titles
+
+    @classmethod
+    def build_stop(cls: type[Self], operator: Operator, pole: ODPTBusstopPole) -> Stop:
+
+        return Stop(
+                id = pole.id,
+                name = pole.name(),
+                operator_id = operator.id,
+                titles = cls.build_titles(pole),
+                parent_id = pole.id.rsplit(".", 1)[0],
+                platform = pole.platform_number,
+            )
+
+    @classmethod
+    def build_parent(cls: type[Self], stop: Stop, parent: Stop | None) -> Stop:
+
+        if stop.parent_id is None:
+            raise ValueError(f"{stop.id} has no parent")
+
+        if parent is None:
+            parent = Stop(
+                    id = stop.parent_id,
+                    name = stop.name.rsplit(".", 1)[0],
+                    operator_id = stop.operator_id,
+                )
+
+        titles = stop.titles | parent.titles
+        if titles == parent.titles:
+            return parent
+
+        return parent.model_copy(update={"titles": titles})
+
 
 class ODPTGTFSProvider:
 
@@ -61,7 +136,7 @@ class ODPTGTFSProvider:
 
         return Operator(id=agency.id(), name=agency.agency_name, titles={"ja": agency.agency_name})
 
-    async def get_stops(self: Self) -> list[Stop]:
+    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
 
         stops: list[Stop] = []
         for feed in self._feeds:

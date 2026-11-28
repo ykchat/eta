@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from eta.errors import ConfigError
-from eta.providers.odpt.client import ODPTClient
+from eta.providers.odpt.client import ODPTClient, MAX_RESULTS
 from eta.schemas.odpt import ODPTOperator
 
 from tests import helper
@@ -31,6 +31,14 @@ async def test_get_json() -> None:
     assert url.path == "/api/v4/odpt:BusstopPole"
     assert url.params["dc:title"] == "新宿駅西口"
     assert url.params["acl:consumerKey"] == "SECRET"
+
+async def test_truncated_results() -> None:
+
+    results = [{"owl:sameAs": f"odpt.BusstopPole:Test.{number}"} for number in range(MAX_RESULTS)]
+
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=results))) as client:
+        with pytest.raises(RuntimeError):
+            await client.get_json("odpt:BusstopPole")
 
 async def test_get_files() -> None:
 

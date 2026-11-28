@@ -28,7 +28,7 @@ class FakeProvider:
 
         return self._operators
 
-    async def get_stops(self: Self) -> list[Stop]:
+    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
 
         raise NotImplementedError
 

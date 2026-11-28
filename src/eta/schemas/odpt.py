@@ -17,3 +17,11 @@ class ODPTModel(BaseModel):
 class ODPTOperator(ODPTModel):
 
     titles: dict[str, str] | None = Field(default=None, alias="odpt:operatorTitle")
+
+# 標柱 rdf:type = odpt:BusstopPole
+class ODPTBusstopPole(ODPTModel):
+
+    titles: dict[str, str] | None = Field(default=None, alias="title")
+    kana: str | None = Field(default=None, alias="odpt:kana")
+    operators: list[str] = Field(default_factory=list, alias="odpt:operator")
+    platform_number: str | None = Field(default=None, alias="odpt:platformNumber")

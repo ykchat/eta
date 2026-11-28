@@ -18,6 +18,7 @@ BASE_URL = "https://api.odpt.org/api/v4"
 ACCESS_TOKEN_PARAM = "acl:consumerKey"
 ACCESS_TOKEN_MASK = "ACCESS_TOKEN_IS_MASKED"
 
+MAX_RESULTS = 10000
 TIMEOUT = 30
 MAX_CONCURRENT_REQUESTS = 1
 
@@ -70,7 +71,11 @@ class ODPTClient:
 
         response = await self.get(rdf_type, params, headers)
 
-        return response.json()
+        results: list[dict[str, Any]] = response.json()
+        if len(results) >= MAX_RESULTS:
+            raise RuntimeError(f"{rdf_type}: {len(results)} items may be truncated")
+
+        return results
 
     async def get_files(self, operator: str, name: str, date: str, target_file_names: Iterable[str]) -> dict[str, list[dict[str, str]]]:
 
