@@ -1,6 +1,5 @@
 from eta.models import Source, Operator
 from eta.context import Context
-from eta.errors import SourceNotFoundError
 
 async def get_sources(context: Context) -> list[Source]:
 
@@ -26,11 +25,9 @@ async def get_operators(context: Context, query: str | None) -> list[Operator]:
 
 async def update_operators(context: Context, source_id: str | None = None) -> list[Operator]:
 
-    target_source_ids = context.source_ids()
-
-    if source_id is not None:
-        if source_id not in target_source_ids:
-            raise SourceNotFoundError(f"{source_id} not found (choose from {', '.join(target_source_ids)})")
+    if source_id is None:
+        target_source_ids = context.source_ids()
+    else:
         target_source_ids = [source_id]
 
     operators: list[Operator] = []
