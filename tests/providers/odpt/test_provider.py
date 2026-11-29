@@ -151,8 +151,10 @@ async def test_get_stops_from_odpt() -> None:
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=TOEI_POLES, urls=urls))) as client:
-        stops = await ODPTJSONProvider(client).get_stops(TOEI_OPERATOR)
+        stops_by_operator  = await ODPTJSONProvider(client).get_stops([TOEI_OPERATOR])
 
+    stops = stops_by_operator[TOEI_OPERATOR.id]
+    assert stops is not None
     assert len(stops) == 3
     assert stops[0] == TOEI_STATION
     assert stops[1] == TOEI_PLATFORM_1
@@ -236,11 +238,26 @@ async def test_get_stops_from_gtfs() -> None:
         })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        stops = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops()
+        stops_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops([RINKO_OPERATOR])
 
+    stops = stops_by_operator[RINKO_OPERATOR.id]
+    assert stops is not None
     assert len(stops) == 2
     assert stops[0] == RINKO_KAWASAKI_STATION
     assert stops[1] == RINKO_KAWASAKI_PLATFORM
+
+async def test_get_stops_from_gtfs_of_other_operator() -> None:
+
+    content = helper.make_zip({
+            "agency.txt": RINKO_AGENCY,
+            "stops.txt": RINKO_STOPS,
+            "translations.txt": RINKO_TRANSLATIONS,
+        })
+
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+        stops_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops([TOEI_OPERATOR])
+
+    assert stops_by_operator == {}
 
 async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 

@@ -18,19 +18,43 @@ RINKO = Operator(
         titles={"ja": "川崎鶴見臨港バス"}
     )
 
+TOEI_STOP = Stop(
+        id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
+        name="Toei.ShinjukuStationNishiguchi.702.1",
+        operator_id=TOEI.id,
+        titles={"ja": "新宿駅西口"},
+    )
+RINKO_STOP_1 = Stop(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
+        operator_id=RINKO.id,
+        titles={"ja": "川崎駅前"},
+    )
+RINKO_STOP_2 = Stop(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.2",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10.2",
+        operator_id=RINKO.id,
+        titles={"ja": "川崎駅前"},
+    )
+
 class FakeProvider:
 
-    def __init__(self: Self, operators: list[Operator]) -> None:
+    def __init__(self: Self, operators: list[Operator], stops: list[Stop] | None = None) -> None:
 
         self._operators = operators
+        self._stops = stops or []
 
     async def get_operators(self: Self) -> list[Operator]:
 
         return self._operators
 
-    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
+    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
 
-        raise NotImplementedError
+        stops_by_operator: dict[str, list[Stop]] = {}
+        for operator in operators:
+            stops_by_operator[operator.id] = [stop for stop in self._stops if stop.operator_id == operator.id]
+
+        return stops_by_operator
 
 class FakeStaticDB:
 
@@ -63,11 +87,14 @@ class FakeStaticDB:
 
         raise KeyError(name)
 
-    def get_operators(self: Self) -> list[Operator]:
+    def get_operators(self: Self, source_id: str | None = None) -> list[Operator]:
+
+        if source_id is not None:
+            return self.operators_by_source.get(source_id, [])
 
         operators: list[Operator] = []
-        for operators_from_source in self.operators_by_source.values():
-            operators.extend(operators_from_source)
+        for source_operators in self.operators_by_source.values():
+            operators.extend(source_operators)
 
         return operators
 
@@ -83,15 +110,18 @@ class FakeStaticDB:
 
         return stops
 
-    def save_stops(self: Self, operator: Operator, stops: list[Stop]) -> None:
+    def save_stops(self: Self, operator_id: str, stops: list[Stop]) -> None:
 
-        self.stops_by_operator[operator.id] = stops
+        self.stops_by_operator[operator_id] = stops
 
 class FakeContext:
 
     def __init__(self: Self, operators: dict[str, list[Operator]] | None = None) -> None:
 
-        self._providers = {"odpt_json": FakeProvider([TOEI]), "odpt_gtfs": FakeProvider([RINKO])}
+        self._providers = {
+                "odpt_json": FakeProvider([TOEI]),
+                "odpt_gtfs": FakeProvider([RINKO], [RINKO_STOP_1])
+            }
         self._static_db = FakeStaticDB(operators)
 
     def source_ids(self: Self) -> list[str]:
@@ -158,3 +188,28 @@ async def test_get_operators_by_query(query: str, expected: list[Operator]) -> N
     context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
 
     assert await services.get_operators(context, query) == expected
+
+async def test_update_stops() -> None:
+
+    context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
+
+    stops = await services.update_stops(context)
+
+    assert stops == [RINKO_STOP_1]
+    assert context.static_db().stops_by_operator == {TOEI.id: [], RINKO.id: [RINKO_STOP_1]}
+
+
+async def test_update_stops_from_oprator() -> None:
+
+    context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
+
+    stops = await services.update_stops(context, RINKO.name)
+
+    assert stops == [RINKO_STOP_1]
+    assert context.static_db().stops_by_operator == {RINKO.id: [RINKO_STOP_1]}
+
+
+async def test_update_stops_of_unknown_operator() -> None:
+
+    with pytest.raises(KeyError):
+        await services.update_stops(FakeContext(), "Unknown")
