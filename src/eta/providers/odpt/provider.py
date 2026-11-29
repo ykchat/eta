@@ -31,19 +31,14 @@ class ODPTJSONProvider:
 
         return Operator(id=operator.id, name=operator.name(), titles=titles)
 
-    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
+    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
 
-        if operator is None:
-            target_operators = await self.get_operators()
-        else:
-            target_operators = [operator]
+        stops_by_operator: dict[str, list[Stop]] = {}
+        for operator in operators:
+            poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": operator.id})
+            stops_by_operator[operator.id] = ODPTJSONProvider.build_stops(operator, poles)
 
-        stops: list[Stop] = []
-        for target_operator in target_operators:
-            poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": target_operator.id})
-            stops.extend(ODPTJSONProvider.build_stops(target_operator, poles))
-
-        return stops
+        return stops_by_operator
 
     @classmethod
     def build_stops(cls: type[Self], operator: Operator, poles: list[ODPTBusstopPole]) -> list[Stop]:
@@ -136,18 +131,25 @@ class ODPTGTFSProvider:
 
         return Operator(id=agency.id(), name=agency.agency_name, titles={"ja": agency.agency_name})
 
-    async def get_stops(self: Self, operator: Operator | None = None) -> list[Stop]:
+    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
 
-        stops: list[Stop] = []
+        operator_ids = {operator.id for operator in operators}
+
+        stops_by_operator: dict[str, list[Stop]] = {}
         for feed in self._feeds:
+
             target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
             files = await self._client.get_files(feed.operator, feed.name, feed.date, target_file_names)
+
             agency = GTFSAgency.model_validate(files["agency.txt"][0])
+            if agency.id() not in operator_ids:
+                continue
+
             gtfs_stops = [GTFSStop.model_validate(row) for row in files["stops.txt"]]
             translations = [GTFSTranslation.model_validate(row) for row in files.get("translations.txt", [])]
-            stops.extend(ODPTGTFSProvider.build_stops(agency, gtfs_stops, translations))
+            stops_by_operator[agency.id()] = ODPTGTFSProvider.build_stops(agency, gtfs_stops, translations)
 
-        return stops
+        return stops_by_operator
 
     @classmethod
     def build_stops(cls: type[Self], agency: GTFSAgency, gtfs_stops: list[GTFSStop], translations: list[GTFSTranslation]) -> list[Stop]:

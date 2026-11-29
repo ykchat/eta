@@ -89,6 +89,18 @@ def test_save_and_get_operators(tmp_path: Path) -> None:
 
         assert static_db.get_operators() == [RINKO, TOEI] # id の順に並ぶ
 
+def test_get_operators_of_source(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        static_db.save_operators("odpt_json", [TOEI])
+        static_db.save_operators("odpt_gtfs", [RINKO])
+
+        assert static_db.get_operators("odpt_json") == [TOEI]
+        assert static_db.get_operators("odpt_gtfs") == [RINKO]
+        assert static_db.get_operators() == [RINKO, TOEI]    # 指定しなければ全部(id の順)
+
 def test_save_replaces_all(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
@@ -127,7 +139,7 @@ def test_save_and_get_stops(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO, [RINKO_STOP_2, RINKO_STOP_1])
+        static_db.save_stops(RINKO.id, [RINKO_STOP_2, RINKO_STOP_1])
 
         assert static_db.get_stops() == [RINKO_STOP_1, RINKO_STOP_2]    # id の順に並ぶ
 
@@ -136,8 +148,8 @@ def test_save_stops_replaces_by_operator(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO, [RINKO_STOP_1, RINKO_STOP_2])
-        static_db.save_stops(RINKO, [RINKO_STOP_1])    # 保存し直すと、その事業者の前の停留所は残らない
+        static_db.save_stops(RINKO.id, [RINKO_STOP_1, RINKO_STOP_2])
+        static_db.save_stops(RINKO.id, [RINKO_STOP_1])    # 保存し直すと、その事業者の前の停留所は残らない
 
         assert static_db.get_stops() == [RINKO_STOP_1]
 
@@ -146,7 +158,7 @@ def test_save_stops_keeps_other_operators(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO, [RINKO_STOP_1])
-        static_db.save_stops(TOEI, [TOEI_STOP])    # ほかの事業者の停留所は残る
+        static_db.save_stops(RINKO.id, [RINKO_STOP_1])
+        static_db.save_stops(TOEI.id, [TOEI_STOP])    # ほかの事業者の停留所は残る
 
         assert static_db.get_stops() == [RINKO_STOP_1, TOEI_STOP]

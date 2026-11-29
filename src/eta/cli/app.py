@@ -9,6 +9,7 @@ from eta import services
 class Target(StrEnum):
 
     OPERATORS = "operators"
+    STOPS = "stops"
 
 app = typer.Typer(
     help="Show bus arrival information.",
@@ -34,19 +35,28 @@ def search(
         case Target.OPERATORS:
             operators = context.call(services.get_operators, query)
             render.show_operators(operators, query)
+        case Target.STOPS:
+            raise typer.BadParameter("searching stops is not supported yet")
 
 @app.command("update", help="Import local data.")
 @render.handle_errors
 def update(
     target: Annotated[Target, typer.Argument(help="What to update")],
-    source_id: Annotated[str | None, typer.Option("--source", help="Source to import (all when omitted)")] = None,
+    source_id: Annotated[str | None, typer.Option("--source", help="Source to import (operators only)")] = None,
+    operator_name: Annotated[str | None, typer.Option("--operator", help="Operator to import (stops only)")] = None,
 ) -> None:
 
     match target:
         case Target.OPERATORS:
+            if operator_name is not None:
+                raise typer.BadParameter("--operator is only for stops")
             operators = context.call(services.update_operators, source_id)
             render.console.print(f"事業者を {len(operators)} 件取り込みました")
-
+        case Target.STOPS:
+            if source_id is not None:
+                raise typer.BadParameter("--source is only for operators")
+            stops = context.call(services.update_stops, operator_name)
+            render.console.print(f"停留所を {len(stops)} 件取り込みました")
 
 @sources_app.command("list", help="List data sources.")
 @render.handle_errors

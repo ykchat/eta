@@ -99,9 +99,17 @@ class SQLiteStaticDB:
 
         return Operator.model_validate_json(row[0])
 
-    def get_operators(self: Self) -> list[Operator]:
+    def get_operators(self: Self, source_id: str | None = None) -> list[Operator]:
 
-        rows = self._connection.execute("SELECT operator FROM operators ORDER BY id").fetchall()
+        if source_id is None:
+            rows = self._connection.execute(
+                    "SELECT operator FROM operators ORDER BY id"
+                ).fetchall()
+        else:
+            rows = self._connection.execute(
+                    "SELECT operator FROM operators WHERE source_id = ? ORDER BY id",
+                    (source_id,),
+                ).fetchall()
 
         return [
                 Operator.model_validate_json(row[0])
@@ -131,11 +139,14 @@ class SQLiteStaticDB:
                 for row in rows
             ]
 
-    def save_stops(self: Self, operator: Operator, stops: list[Stop]) -> None:
+    def save_stops(self: Self, operator_id: str, stops: list[Stop]) -> None:
 
-        self._connection.execute("DELETE FROM stops WHERE operator_id = ?", (operator.id,))
+        self._connection.execute(
+            "DELETE FROM stops WHERE operator_id = ?",
+            (operator_id,)
+        )
 
         self._connection.executemany(
             "INSERT INTO stops (id, operator_id, stop) VALUES (?, ?, ?)",
-            [(stop.id, operator.id, stop.model_dump_json()) for stop in stops],
+            [(stop.id, operator_id, stop.model_dump_json()) for stop in stops],
         )
