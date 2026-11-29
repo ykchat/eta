@@ -4,17 +4,22 @@ import sqlite3
 from typing import Self
 
 from eta import config
-from eta.models import Source, Operator
+from eta.models import Source, Operator, Stop
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
-SCHEMA_VERSION = 26112301
+SCHEMA_VERSION = 26112901
 
 CREATE_SQL = """
 CREATE TABLE IF NOT EXISTS operators (
     id        TEXT PRIMARY KEY,   -- id of Operator
     source_id TEXT NOT NULL,      -- id of Source
     operator  TEXT NOT NULL       -- json of Operator
+);
+CREATE TABLE IF NOT EXISTS stops (
+    id          TEXT PRIMARY KEY,   -- id of Stop
+    operator_id TEXT NOT NULL,      -- id of Operator
+    stop        TEXT NOT NULL       -- json of Stop
 );
 CREATE TABLE IF NOT EXISTS updates (
     table_name  TEXT NOT NULL,            -- name of Table
@@ -26,6 +31,7 @@ CREATE TABLE IF NOT EXISTS updates (
 
 DROP_SQL = """
 DROP TABLE IF EXISTS operators;
+DROP TABLE IF EXISTS stops;
 DROP TABLE IF EXISTS updates;
 """
 
@@ -48,7 +54,7 @@ class SQLiteStaticDB:
 
     def prepare(self: Self) -> None:
 
-        (version,) = self._connection.execute("PRAGMA user_version").fetchone()
+        version = self._connection.execute("PRAGMA user_version").fetchone()[0]
 
         if version != SCHEMA_VERSION:
             self._connection.executescript(DROP_SQL)
@@ -60,23 +66,47 @@ class SQLiteStaticDB:
 
         return self._connection
 
+    def get_source_id(self: Self, operator: Operator) -> str:
+
+        row = self._connection.execute(
+                "SELECT source_id FROM operators WHERE id = ?",
+                (operator.id,),
+            )   .fetchone()
+
+        if row is None:
+            raise KeyError(operator.id)
+
+        return row[0]
+
     def get_sources(self) -> list[Source]:
 
         sources = self._connection.execute(GET_SOURCES_SQL).fetchall()
 
         return [
-            Source.model_validate({"id": id, "operator_count": operator_count, "updated_at": updated_at})
-            for id, operator_count, updated_at in sources
-        ]
+                Source.model_validate({"id": id, "operator_count": operator_count, "updated_at": updated_at})
+                for id, operator_count, updated_at in sources
+            ]
+
+    def get_operator(self: Self, name: str) -> Operator:
+
+        row = self._connection.execute(
+                "SELECT operator FROM operators WHERE json_extract(operator, '$.name') = ?",
+                (name,),
+            ).fetchone()
+
+        if row is None:
+            raise KeyError(name)
+
+        return Operator.model_validate_json(row[0])
 
     def get_operators(self: Self) -> list[Operator]:
 
-        operators = self._connection.execute("SELECT operator FROM operators ORDER BY id").fetchall()
+        rows = self._connection.execute("SELECT operator FROM operators ORDER BY id").fetchall()
 
         return [
-            Operator.model_validate_json(operator)
-            for (operator,) in operators
-        ]
+                Operator.model_validate_json(row[0])
+                for row in rows
+            ]
 
     def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
 
@@ -90,4 +120,22 @@ class SQLiteStaticDB:
         self._connection.execute(
             "INSERT OR REPLACE INTO updates (table_name, source_id, updated_at) VALUES ('operators', ?, ?)",
             (source_id, datetime.now(timezone.utc).isoformat()),
+        )
+
+    def get_stops(self: Self) -> list[Stop]:
+
+        rows = self._connection.execute("SELECT stop FROM stops ORDER BY id").fetchall()
+
+        return [
+                Stop.model_validate_json(row[0])
+                for row in rows
+            ]
+
+    def save_stops(self: Self, operator: Operator, stops: list[Stop]) -> None:
+
+        self._connection.execute("DELETE FROM stops WHERE operator_id = ?", (operator.id,))
+
+        self._connection.executemany(
+            "INSERT INTO stops (id, operator_id, stop) VALUES (?, ?, ?)",
+            [(stop.id, operator.id, stop.model_dump_json()) for stop in stops],
         )

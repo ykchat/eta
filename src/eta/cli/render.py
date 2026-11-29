@@ -8,7 +8,7 @@ from rich.table import Table
 from rich.markup import escape
 
 from eta.models import Source, Operator
-from eta.errors import ConfigError, SourceNotFoundError
+from eta.errors import ConfigError
 
 console = Console()
 
@@ -21,8 +21,8 @@ def handle_errors[**P, T](command: Callable[P, T]) -> Callable[P, T]:
         except ConfigError as error:
             console.print(f"[red]{escape(str(error))}[/]")
             raise typer.Exit(1)
-        except SourceNotFoundError as error:
-            console.print(f"[red]{escape(str(error))}[/]")
+        except KeyError  as error:
+            console.print(f"[red]{escape(str(error.args[0]))} が見つかりません[/]")
             raise typer.Exit(1)
         except httpx.HTTPStatusError as error:
             console.print(f"[dim]{escape(str(error).splitlines()[0])}[/]")
