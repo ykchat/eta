@@ -2,9 +2,8 @@ from typing import Self
 
 import pytest
 
-from eta import services, errors
+from eta import services
 from eta.models import Source, Operator, Stop
-from eta.errors import SourceNotFoundError
 
 pytestmark = pytest.mark.anyio
 
@@ -38,6 +37,15 @@ class FakeStaticDB:
     def __init__(self: Self, operators_by_source: dict[str, list[Operator]] | None = None) -> None:
 
         self.operators_by_source = operators_by_source or {}
+        self.stops_by_operator: dict[str, list[Stop]] = {}
+
+    def get_source_id(self: Self, operator: Operator) -> str:
+
+        for source_id, operators in self.operators_by_source.items():
+            if operator in operators:
+                return source_id
+
+        raise KeyError(operator.id)
 
     def get_sources(self: Self) -> list[Source]:
 
@@ -45,6 +53,15 @@ class FakeStaticDB:
             Source(id=source_id, operator_count=len(operators))
             for source_id, operators in self.operators_by_source.items()
         ]
+
+    def get_operator(self: Self, name: str) -> Operator:
+
+        for operators in self.operators_by_source.values():
+            for operator in operators:
+                if operator.name == name:
+                    return operator
+
+        raise KeyError(name)
 
     def get_operators(self: Self) -> list[Operator]:
 
@@ -57,6 +74,18 @@ class FakeStaticDB:
     def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
 
         self.operators_by_source[source_id] = operators
+
+    def get_stops(self: Self) -> list[Stop]:
+
+        stops: list[Stop] = []
+        for operator_stops in self.stops_by_operator.values():
+            stops.extend(operator_stops)
+
+        return stops
+
+    def save_stops(self: Self, operator: Operator, stops: list[Stop]) -> None:
+
+        self.stops_by_operator[operator.id] = stops
 
 class FakeContext:
 
@@ -72,7 +101,7 @@ class FakeContext:
     async def provider(self: Self, source_id: str) -> FakeProvider:
 
         if source_id not in self._providers:
-            raise SourceNotFoundError(f"{source_id} not found")
+            raise KeyError(source_id)
 
         return self._providers[source_id]
 
@@ -108,7 +137,7 @@ async def test_update_operators_from_source() -> None:
 
 async def test_update_operators_of_unknown_source() -> None:
 
-    with pytest.raises(errors.SourceNotFoundError):
+    with pytest.raises(KeyError):
         await services.update_operators(FakeContext(), "unknown")
 
 async def test_get_all_operators() -> None:

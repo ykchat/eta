@@ -4,12 +4,39 @@ from contextlib import closing
 import pytest
 
 from eta import config
-from eta.models import Operator
+from eta.models import Operator, Stop
 from eta.storage.sqlite import SQLiteStaticDB, SQLITE_FILE_NAME
 
 TOEI = Operator(id="odpt.Operator:Toei", name="Toei", titles={"ja": "東京都交通局"})
 RINKO = Operator(id="odpt.Operator:Rinko", name="Rinko", titles={"ja": "川崎鶴見臨港バス"})
 KEIO = Operator(id="odpt.Operator:Keio", name="Keio", titles={"ja": "京王電鉄"})
+
+TOEI_STOP = Stop(
+        id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
+        name="Toei.ShinjukuStationNishiguchi.702.1",
+        operator_id=TOEI.id,
+        titles={"ja": "新宿駅西口"},
+    )
+RINKO_STOP_1 = Stop(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
+        operator_id=RINKO.id,
+        titles={"ja": "川崎駅前"},
+    )
+RINKO_STOP_2 = Stop(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.2",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10.2",
+        operator_id=RINKO.id,
+        titles={"ja": "川崎駅前"},
+    )
+
+def test_folder_is_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+    monkeypatch.setattr(config, "DB_DIR_PATH", tmp_path / ".cache")   # このテストの間だけ差し替える
+
+    path = config.path_db(SQLITE_FILE_NAME)
+
+    assert path.parent.exists()
 
 def test_get_sources(tmp_path: Path) -> None:
 
@@ -34,12 +61,30 @@ def test_empty_at_first(tmp_path: Path) -> None:
     with closing(static_db.connection()):
         assert static_db.get_operators() == []
 
+def test_get_operator(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        static_db.save_operators("odpt_json", [TOEI])
+        static_db.save_operators("odpt_gtfs", [RINKO])
+
+        assert static_db.get_operator(RINKO.name) == RINKO
+        assert static_db.get_source_id(RINKO) == "odpt_gtfs"
+
+def test_get_unknown_operator(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        with pytest.raises(KeyError):
+            static_db.get_operator("Unknown")
+
 def test_save_and_get_operators(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-
         static_db.save_operators("odpt_json", [TOEI, RINKO])
 
         assert static_db.get_operators() == [RINKO, TOEI] # id の順に並ぶ
@@ -77,10 +122,31 @@ def test_saved_operators_remain_after_commit(tmp_path: Path) -> None:
     with closing(static_db.connection()):
         assert static_db.get_operators() == [TOEI] # commit すれば、接続し直しても残っている
 
-def test_folder_is_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_save_and_get_stops(tmp_path: Path) -> None:
 
-    monkeypatch.setattr(config, "DB_DIR_PATH", tmp_path / ".cache")   # このテストの間だけ差し替える
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
-    path = config.path_db(SQLITE_FILE_NAME)
+    with closing(static_db.connection()):
+        static_db.save_stops(RINKO, [RINKO_STOP_2, RINKO_STOP_1])
 
-    assert path.parent.exists()
+        assert static_db.get_stops() == [RINKO_STOP_1, RINKO_STOP_2]    # id の順に並ぶ
+
+def test_save_stops_replaces_by_operator(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        static_db.save_stops(RINKO, [RINKO_STOP_1, RINKO_STOP_2])
+        static_db.save_stops(RINKO, [RINKO_STOP_1])    # 保存し直すと、その事業者の前の停留所は残らない
+
+        assert static_db.get_stops() == [RINKO_STOP_1]
+
+def test_save_stops_keeps_other_operators(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        static_db.save_stops(RINKO, [RINKO_STOP_1])
+        static_db.save_stops(TOEI, [TOEI_STOP])    # ほかの事業者の停留所は残る
+
+        assert static_db.get_stops() == [RINKO_STOP_1, TOEI_STOP]
