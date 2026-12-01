@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # 取得元
 class Source(BaseModel):
+
     model_config = ConfigDict(frozen=True)
 
     id: str
@@ -24,8 +25,6 @@ class TitledModel(BaseModel):
 
 # 事業者
 class Operator(TitledModel):
-
-    model_config = ConfigDict(frozen=True)
 
     id: str
     name: str

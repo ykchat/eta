@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.markup import escape
 
-from eta.models import Source, Operator
+from eta.models import Source, Operator, Stop
 from eta.errors import ConfigError
 
 console = Console()
@@ -69,7 +69,7 @@ def show_operators(operators: list[Operator], query: str | None) -> None:
     )
     table.add_column("名前", style="bold")
     table.add_column("事業者")
-    table.add_column("Operator", style="dim")
+    table.add_column("English", style="dim")
 
     for operator in operators:
         table.add_row(
@@ -80,3 +80,56 @@ def show_operators(operators: list[Operator], query: str | None) -> None:
 
     console.print(table)
 
+def show_stations(stations: list[Stop], operators: dict[str, Operator], query: str | None) -> None:
+
+    if not stations:
+        prefix = f"「{escape(query)}」に一致する" if query else ""
+        console.print(f"[yellow]{prefix}停留所は見つかりません[/]")
+        return
+
+    table = Table(
+        title=f"停留所: {len(stations)} 件",
+        title_justify="left",
+        header_style="bold cyan",
+    )
+    table.add_column("名前", style="bold", overflow="fold")
+    table.add_column("停留所")
+    table.add_column("かな")
+    table.add_column("English", style="dim")
+    table.add_column("事業者")
+
+    for station in stations:
+        operator = operators[station.operator_id]
+        table.add_row(
+            escape(station.name),
+            escape(station.title("ja") or "-"),
+            escape(station.title("ja-Hrkt") or "-"),
+            escape(station.title("en") or "-"),
+            escape(operator.title("ja") or operator.name),
+        )
+
+    console.print(table)
+
+def show_stops(station: Stop, operator: Operator, stops: list[Stop]) -> None:
+
+    title = f"{station.title('ja') or station.name}({operator.title('ja') or operator.name})の標柱"
+
+    if not stops:
+        console.print(f"[yellow]{escape(title)}は見つかりません[/]")
+        return
+
+    table = Table(
+        title=f"{escape(title)}: {len(stops)} 件",
+        title_justify="left",
+        header_style="bold cyan",
+    )
+    table.add_column("名前", style="bold", overflow="fold")
+    table.add_column("のりば", justify="right")
+
+    for stop in stops:
+        table.add_row(
+            escape(stop.name),
+            escape(stop.platform or "-"),
+        )
+
+    console.print(table)

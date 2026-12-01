@@ -87,15 +87,26 @@ class SQLiteStaticDB:
                 for id, operator_count, updated_at in sources
             ]
 
-    def get_operator(self: Self, name: str) -> Operator:
+    def get_operator_by_id(self: Self, operator_id: str) -> Operator:
 
         row = self._connection.execute(
-                "SELECT operator FROM operators WHERE json_extract(operator, '$.name') = ?",
-                (name,),
+                "SELECT operator FROM operators WHERE id = ?", (operator_id,)
             ).fetchone()
 
         if row is None:
-            raise KeyError(name)
+            raise KeyError(operator_id)
+
+        return Operator.model_validate_json(row[0])
+
+    def get_operator_by_name(self: Self, operator_name: str) -> Operator:
+
+        row = self._connection.execute(
+                "SELECT operator FROM operators WHERE json_extract(operator, '$.name') = ?",
+                (operator_name,),
+            ).fetchone()
+
+        if row is None:
+            raise KeyError(operator_name)
 
         return Operator.model_validate_json(row[0])
 
@@ -130,9 +141,40 @@ class SQLiteStaticDB:
             (source_id, datetime.now(timezone.utc).isoformat()),
         )
 
-    def get_stops(self: Self) -> list[Stop]:
+    def get_station_by_name(self: Self, stop_name: str) -> Stop:
 
-        rows = self._connection.execute("SELECT stop FROM stops ORDER BY id").fetchall()
+        row = self._connection.execute(
+            "SELECT stop FROM stops WHERE json_extract(stop, '$.name') = ? AND json_extract(stop, '$.parent_id') IS NULL",
+            (stop_name,),
+        ).fetchone()
+
+        if row is None:
+            raise KeyError(stop_name)
+
+        return Stop.model_validate_json(row[0])
+
+    def get_stations(self: Self) -> list[Stop]:
+
+        rows = self._connection.execute(
+            "SELECT stop FROM stops WHERE json_extract(stop, '$.parent_id') IS NULL ORDER BY id"
+        ).fetchall()
+
+        return [
+            Stop.model_validate_json(row[0])
+            for row in rows
+        ]
+
+    def get_stops(self: Self, parent_id: str | None = None) -> list[Stop]:
+
+        if parent_id is None:
+            rows = self._connection.execute(
+                    "SELECT stop FROM stops ORDER BY id"
+                ).fetchall()
+        else:
+            rows = self._connection.execute(
+                    "SELECT stop FROM stops WHERE json_extract(stop, '$.parent_id') = ? ORDER BY id",
+                    (parent_id,),
+                ).fetchall()
 
         return [
                 Stop.model_validate_json(row[0])
