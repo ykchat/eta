@@ -135,9 +135,9 @@ def test_build_stops_from_odpt() -> None:
     assert stops[1] == TOEI_PLATFORM_1
     assert stops[2] == TOEI_PLATFORM_6
 
-def test_build_stops_from_odpt_reverced() -> None:
+def test_build_stops_from_odpt_reversed() -> None:
 
-    poles = [ODPTBusstopPole.model_validate(pole) for pole in list(reversed(TOEI_POLES))]
+    poles = [ODPTBusstopPole.model_validate(pole) for pole in reversed(TOEI_POLES)]
 
     stops = ODPTJSONProvider.build_stops(TOEI_OPERATOR, poles)
 
@@ -154,7 +154,6 @@ async def test_get_stops_from_odpt() -> None:
         stops_by_operator  = await ODPTJSONProvider(client).get_stops([TOEI_OPERATOR])
 
     stops = stops_by_operator[TOEI_OPERATOR.id]
-    assert stops is not None
     assert len(stops) == 3
     assert stops[0] == TOEI_STATION
     assert stops[1] == TOEI_PLATFORM_1
@@ -241,7 +240,6 @@ async def test_get_stops_from_gtfs() -> None:
         stops_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops([RINKO_OPERATOR])
 
     stops = stops_by_operator[RINKO_OPERATOR.id]
-    assert stops is not None
     assert len(stops) == 2
     assert stops[0] == RINKO_KAWASAKI_STATION
     assert stops[1] == RINKO_KAWASAKI_PLATFORM

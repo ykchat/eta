@@ -75,16 +75,34 @@ date = "20261101"
 pixi run eta update operators
 ```
 
-取り込み後、一覧を確認できます。
+取り込み後、事業者の一覧を確認できます。
 
 ```powershell
 pixi run eta search operators
 ```
 
-名前の一部で検索できます。
+名称の一部で事業者を検索できます。
 
 ```powershell
 pixi run eta search operators 臨港
+```
+
+次に停留所・標柱を取り込みます。
+
+```powershell
+pixi run eta update stops
+```
+
+取り込み後、名称の一部で停留所を検索します。
+
+```powershell
+pixi run eta search stations 川崎駅
+```
+
+検索結果の「名前」の列の値を指定して標柱を表示します。
+
+```powershell
+pixi run eta search stops 川崎鶴見臨港バス株式会社.川崎駅西口.1510
 ```
 
 ## コマンドリファレンス
@@ -97,7 +115,6 @@ pixi run eta sources list
 
 取得元ごとに、取り込んだ事業者の数と、最後に取り込んだ日時を表示します。
 まだ取り込んでいない場合は、事業者数が0、日時が `-` になります。
-`--source` に指定する取得元 は、ここで確認できます。
 
 ### 事業者を取り込む
 
@@ -106,8 +123,9 @@ pixi run eta update operators
 pixi run eta update operators --source <取得元>
 ```
 
-取得元を指定しない場合は、すべての取得元から取り込みます。
-`--source` を指定すると、その取得元だけを取り込みます（ほかの取得元の事業者は残ります）。
+取得元を指定しない場合は、すべての取得元の事業者を取り込みます。
+`--source` を指定すると、その取得元の事業者だけを取り込みます（ほかの取得元の事業者は残ります）。
+`--source` には、`eta sources list` の「取得元」の列の値を指定します。
 
 ### 事業者を検索する
 
@@ -116,23 +134,54 @@ pixi run eta search operators
 pixi run eta search operators <検索文字列>
 ```
 
-検索対象は、事業者のID（`KeioBus` など）と日本語・英語の名称です（大文字・小文字は区別しません）。
+検索対象は、事業者の日本語・英語表記です（大文字・小文字は区別しません）。
+
+### 停留所・標柱を取り込む
+
+```powershell
+pixi run eta update stops
+pixi run eta update stops --operator <事業者の名前>
+```
+
+事前に事業者を取り込んでおく必要があります。
+事業者を指定しない場合は、すべての事業者の停留所・標柱を取り込みます。
+`--operator` を指定すると、その事業者の停留所・標柱だけを取り込みます（ほかの事業者の停留所・標柱は残ります）。
+`--operator` には、`eta search operators` の「名前」の列の値を指定します。
+
+### 停留所を検索する
+
+```powershell
+pixi run eta search stations
+pixi run eta search stations <検索文字列>
+```
+
+検索対象は、停留所の日本語・読み仮名・英語表記です（大文字・小文字は区別しません）。
+
+### 停留所の標柱を表示する
+
+```powershell
+pixi run eta search stops <停留所の名前>
+```
+
+`eta search stations` の「名前」の列の値を指定します。
+のりばの番号の順に表示します。
 
 ## データ取得元
 
 | ID | 説明 | 設定 |
 | --- | --- | --- |
-| `odpt_json` | ODPT APIから事業者一覧を取得 | アクセストークンが必要 |
-| `odpt_gtfs` | 登録したGTFSから事業者を取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
+| `odpt_json` | ODPT APIから取得 | アクセストークンが必要 |
+| `odpt_gtfs` | 登録したGTFSから取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
 
 ## データの保存
 
-取り込んだ事業者は `.cache/eta.sqlite3` に保存されます。
+取り込んだデータは `.cache/eta.sqlite3` に保存されます。
 ファイルを削除すると、再取り込みが必要です。
 
 ```powershell
 Remove-Item .cache/eta.sqlite3
 pixi run eta update operators
+pixi run eta update stops
 ```
 
 ## Bitwarden Secrets Managerを使う
@@ -161,7 +210,7 @@ Remove-Variable token
 ```
 
 `pixi run eta-bws <コマンド>` を使う場合、通常の `pixi run eta <コマンド>` を置き換えます。
-ODPT につながないコマンド（`search`）は、どちらで実行しても構いません。
+ODPT につながないコマンド（`sources list` 、 `search`）は、どちらで実行しても構いません。
 
 ## 開発
 

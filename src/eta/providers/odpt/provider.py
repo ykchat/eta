@@ -7,6 +7,8 @@ from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
 from eta.schemas.feeds import ODPTGTFSFeed, ODPTGTFSFeeds
 
+KATAKANA_TO_HIRAGANA = str.maketrans({chr(code): chr(code - 0x60) for code in range(0x30A1, 0x30F7)})
+
 GTFS_FEEDS_FILE_NAME = "odpt_gtfs.toml"
 
 class ODPTJSONProvider:
@@ -69,7 +71,7 @@ class ODPTJSONProvider:
         if pole.title:
             titles.setdefault("ja", pole.title)
         if pole.kana:
-            titles.setdefault("ja-Hrkt", pole.kana)
+            titles.setdefault("ja-Hrkt", pole.kana.translate(KATAKANA_TO_HIRAGANA))
 
         return titles
 
