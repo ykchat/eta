@@ -11,11 +11,12 @@ TOEI = Operator(id="odpt.Operator:Toei", name="Toei", titles={"ja": "東京都�
 RINKO = Operator(id="odpt.Operator:Rinko", name="Rinko", titles={"ja": "川崎鶴見臨港バス"})
 KEIO = Operator(id="odpt.Operator:Keio", name="Keio", titles={"ja": "京王電鉄"})
 
-TOEI_STOP = Stop(
+TOEI_POLE = Stop(
         id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
         name="Toei.ShinjukuStationNishiguchi.702.1",
         operator_id=TOEI.id,
         titles={"ja": "新宿駅西口"},
+        parent_id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702",
     )
 RINKO_STATION = Stop(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
@@ -23,14 +24,14 @@ RINKO_STATION = Stop(
         operator_id=RINKO.id,
         titles={"ja": "川崎駅前", "en": "Kawasaki Sta.", "ja-Hrkt": "かわさきえきまえ"},
     )
-RINKO_STOP_1 = Stop(
+RINKO_POLE_1 = Stop(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         operator_id=RINKO.id,
         titles={"ja": "川崎駅前"},
         parent_id=RINKO_STATION.id,
     )
-RINKO_STOP_2 = Stop(
+RINKO_POLE_2 = Stop(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.2",
         name="川崎鶴見臨港バス株式会社.川崎駅前.10.2",
         operator_id=RINKO.id,
@@ -166,7 +167,7 @@ def test_get_station_by_name(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_STOP_1])
+        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1])
 
         assert static_db.get_station_by_name(RINKO_STATION.name) == RINKO_STATION
 
@@ -175,17 +176,17 @@ def test_get_station_unknown_name(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_STOP_1])
+        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1])
 
         with pytest.raises(KeyError):
-            static_db.get_station_by_name(RINKO_STOP_1.name)
+            static_db.get_station_by_name(RINKO_POLE_1.name)
 
 def test_get_stations(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_STOP_1, RINKO_STOP_2])
+        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2])
 
         assert static_db.get_stations() == [RINKO_STATION]    # 標柱は含めない
 
@@ -194,35 +195,35 @@ def test_save_and_get_stops(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STOP_2, RINKO_STOP_1])
+        static_db.save_stops(RINKO.id, [RINKO_POLE_2, RINKO_POLE_1])
 
-        assert static_db.get_stops() == [RINKO_STOP_1, RINKO_STOP_2]    # id の順に並ぶ
+        assert static_db.get_stops() == [RINKO_POLE_1, RINKO_POLE_2]    # id の順に並ぶ
 
 def test_save_stops_replaces_by_operator(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STOP_1, RINKO_STOP_2])
-        static_db.save_stops(RINKO.id, [RINKO_STOP_1])    # 保存し直すと、その事業者の前の停留所は残らない
+        static_db.save_stops(RINKO.id, [RINKO_POLE_1, RINKO_POLE_2])
+        static_db.save_stops(RINKO.id, [RINKO_POLE_1])    # 保存し直すと、その事業者の前の停留所は残らない
 
-        assert static_db.get_stops() == [RINKO_STOP_1]
+        assert static_db.get_stops() == [RINKO_POLE_1]
 
 def test_save_stops_keeps_other_operators(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STOP_1])
-        static_db.save_stops(TOEI.id, [TOEI_STOP])    # ほかの事業者の停留所は残る
+        static_db.save_stops(RINKO.id, [RINKO_POLE_1])
+        static_db.save_stops(TOEI.id, [TOEI_POLE])    # ほかの事業者の停留所は残る
 
-        assert static_db.get_stops() == [RINKO_STOP_1, TOEI_STOP]
+        assert static_db.get_stops() == [RINKO_POLE_1, TOEI_POLE]
 
-def test_get_stops_of_station(tmp_path: Path) -> None:
+def test_get_poles_of_station(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
-        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_STOP_2, RINKO_STOP_1])
+        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_2, RINKO_POLE_1])
 
-        assert static_db.get_stops(RINKO_STATION.id) == [RINKO_STOP_1, RINKO_STOP_2]
+        assert static_db.get_poles(RINKO_STATION.id) == [RINKO_POLE_1, RINKO_POLE_2]

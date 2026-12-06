@@ -10,6 +10,7 @@ class Target(StrEnum):
 
     OPERATORS = "operators"
     STATIONS = "stations"
+    POLES = "poles"
     STOPS = "stops"
 
 app = typer.Typer(
@@ -47,16 +48,19 @@ def search(
 
             render.show_stations(stations, operators, query)
 
-        case Target.STOPS:
+        case Target.POLES:
 
             if query is None:
                 raise typer.BadParameter("specify a station name")
 
             station = context.call(services.get_station_by_name, query)
-            stops = context.call(services.get_stops, station)
+            poles = context.call(services.get_poles, station)
             operators = context.call(services.get_operators_by_id, [station])
 
-            render.show_stops(station, operators[station.operator_id], stops)
+            render.show_poles(station, operators[station.operator_id], poles)
+
+        case Target.STOPS:
+            raise typer.BadParameter("search 'stations' or 'poles' instead")
 
 @app.command("update", help="Import local data.")
 @render.handle_errors
@@ -80,13 +84,16 @@ def update(
         case Target.STATIONS:
             raise typer.BadParameter("stations are imported by 'update stops'")
 
+        case Target.POLES:
+            raise typer.BadParameter("poles are imported by 'update stops'")
+
         case Target.STOPS:
 
             if source_id is not None:
                 raise typer.BadParameter("--source is only for operators")
             stops = context.call(services.update_stops, operator_name)
 
-            render.console.print(f"停留所を {len(stops)} 件取り込みました")
+            render.console.print(f"停留所・標柱を {len(stops)} 件取り込みました")
 
 @sources_app.command("list", help="List data sources.")
 @render.handle_errors

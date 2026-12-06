@@ -141,15 +141,15 @@ class SQLiteStaticDB:
             (source_id, datetime.now(timezone.utc).isoformat()),
         )
 
-    def get_station_by_name(self: Self, stop_name: str) -> Stop:
+    def get_station_by_name(self: Self, station_name: str) -> Stop:
 
         row = self._connection.execute(
             "SELECT stop FROM stops WHERE json_extract(stop, '$.name') = ? AND json_extract(stop, '$.parent_id') IS NULL",
-            (stop_name,),
+            (station_name,),
         ).fetchone()
 
         if row is None:
-            raise KeyError(stop_name)
+            raise KeyError(station_name)
 
         return Stop.model_validate_json(row[0])
 
@@ -164,17 +164,23 @@ class SQLiteStaticDB:
             for row in rows
         ]
 
-    def get_stops(self: Self, parent_id: str | None = None) -> list[Stop]:
+    def get_poles(self: Self, station_id: str) -> list[Stop]:
 
-        if parent_id is None:
-            rows = self._connection.execute(
-                    "SELECT stop FROM stops ORDER BY id"
-                ).fetchall()
-        else:
-            rows = self._connection.execute(
-                    "SELECT stop FROM stops WHERE json_extract(stop, '$.parent_id') = ? ORDER BY id",
-                    (parent_id,),
-                ).fetchall()
+        rows = self._connection.execute(
+                "SELECT stop FROM stops WHERE json_extract(stop, '$.parent_id') = ? ORDER BY id",
+                (station_id,),
+            ).fetchall()
+
+        return [
+                Stop.model_validate_json(row[0])
+                for row in rows
+            ]
+
+    def get_stops(self: Self) -> list[Stop]:
+
+        rows = self._connection.execute(
+                "SELECT stop FROM stops ORDER BY id"
+            ).fetchall()
 
         return [
                 Stop.model_validate_json(row[0])

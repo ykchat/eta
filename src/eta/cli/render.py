@@ -110,7 +110,7 @@ def show_stations(stations: list[Stop], operators: dict[str, Operator], query: s
 
     console.print(table)
 
-def show_stops(station: Stop, operator: Operator, stops: list[Stop]) -> None:
+def show_poles(station: Stop, operator: Operator, stops: list[Stop]) -> None:
 
     title = f"{station.title('ja') or station.name}({operator.title('ja') or operator.name})の標柱"
 
