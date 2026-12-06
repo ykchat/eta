@@ -93,7 +93,10 @@ def update(
                 raise typer.BadParameter("--source is only for operators")
             stops = context.call(services.update_stops, operator_name)
 
-            render.console.print(f"停留所・標柱を {len(stops)} 件取り込みました")
+            station_count = sum(1 for stop in stops if stop.parent_id is None)
+            pole_count = len(stops) - station_count
+
+            render.console.print(f"停留所を {station_count} 件、標柱を {pole_count} 件取り込みました")
 
 @sources_app.command("list", help="List data sources.")
 @render.handle_errors

@@ -53,6 +53,7 @@ def test_get_sources(tmp_path: Path) -> None:
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
 
     with closing(static_db.connection()):
+
         assert static_db.get_sources() == []      # まだ何も取り込んでいない
 
         static_db.save_operators("odpt_json", [TOEI, KEIO])
@@ -63,6 +64,22 @@ def test_get_sources(tmp_path: Path) -> None:
     assert (gtfs.id, gtfs.operator_count) == ("odpt_gtfs", 1)
     assert (json.id, json.operator_count) == ("odpt_json", 2)
     assert json.updated_at is not None
+
+def test_get_sources_stops(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+
+        static_db.save_operators("odpt_json", [TOEI, KEIO])
+        static_db.save_operators("odpt_gtfs", [RINKO])
+        static_db.save_stops(TOEI.id, [TOEI_POLE])
+        static_db.save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2])
+
+        gtfs, json = static_db.get_sources()
+
+    assert (gtfs.id, gtfs.operator_count, gtfs.station_count, gtfs.pole_count) == ("odpt_gtfs", 1, 1, 2)
+    assert (json.id, json.operator_count, json.station_count, json.pole_count) == ("odpt_json", 2, 0, 1)
 
 def test_empty_at_first(tmp_path: Path) -> None:
 
