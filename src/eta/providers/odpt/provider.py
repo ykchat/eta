@@ -71,7 +71,9 @@ class ODPTJSONProvider:
         if pole.title:
             titles.setdefault("ja", pole.title)
         if pole.kana:
-            titles.setdefault("ja-Hrkt", pole.kana.translate(KATAKANA_TO_HIRAGANA))
+            titles.setdefault("ja-Hrkt", pole.kana)
+        if "ja-Hrkt" in titles:
+            titles["ja-Hrkt"] = titles["ja-Hrkt"].translate(KATAKANA_TO_HIRAGANA)
 
         return titles
 

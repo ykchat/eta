@@ -147,6 +147,24 @@ def test_build_stops_from_odpt_reversed() -> None:
     assert stops[1] == TOEI_PLATFORM_6
     assert stops[2] == TOEI_PLATFORM_1
 
+@pytest.mark.parametrize("pole", [
+    {   # title にカタカナの読み仮名がある
+        "owl:sameAs": "odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
+        "dc:title": "新宿駅西口",
+        "title": {"ja": "新宿駅西口", "ja-Hrkt": "シンジュクエキニシグチ"},
+    },
+    {   # odpt:kana がカタカナ
+        "owl:sameAs": "odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
+        "dc:title": "新宿駅西口",
+        "odpt:kana": "シンジュクエキニシグチ",
+    },
+])
+def test_build_titles_with_katakana(pole: dict[str, object]) -> None:
+
+    titles = ODPTJSONProvider.build_titles(ODPTBusstopPole.model_validate(pole))
+
+    assert titles == {"ja": "新宿駅西口", "ja-Hrkt": "しんじゅくえきにしぐち"}
+
 async def test_get_stops_from_odpt() -> None:
 
     urls: list[httpx.URL] = []
