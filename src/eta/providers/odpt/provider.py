@@ -37,72 +37,72 @@ class ODPTJSONProvider:
 
         stops_by_operator: dict[str, list[Stop]] = {}
         for operator in operators:
-            poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": operator.id})
-            stops_by_operator[operator.id] = ODPTJSONProvider.build_stops(operator, poles)
+            odpt_poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": operator.id})
+            stops_by_operator[operator.id] = ODPTJSONProvider.build_stops(operator, odpt_poles)
 
         return stops_by_operator
 
     @classmethod
-    def build_stops(cls: type[Self], operator: Operator, poles: list[ODPTBusstopPole]) -> list[Stop]:
+    def build_stops(cls: type[Self], operator: Operator, odpt_poles: list[ODPTBusstopPole]) -> list[Stop]:
 
         stations: dict[str, Stop] = {}    # 停留所
-        platforms: list[Stop] = []        # 標柱
+        poles: list[Stop] = []        # 標柱
 
-        for pole in poles:
+        for odpt_pole in odpt_poles :
 
-            platform = cls.build_stop(operator, pole)
-            platforms.append(platform)
+            pole = cls.build_pole(operator, odpt_pole)
+            poles.append(pole)
 
-            parent_id = platform.parent_id
+            parent_id = pole.parent_id
             if parent_id is None:
-                raise ValueError(f"{platform.id} has no parent")
-            stations[parent_id] = cls.build_parent(platform, stations.get(parent_id))
+                raise ValueError(f"{pole.id} has no parent")
+            stations[parent_id] = cls.build_station(pole, stations.get(parent_id))
 
         stops: list[Stop] = []
         stops.extend(stations.values())
-        stops.extend(platforms)
+        stops.extend(poles)
 
         return stops
 
     @classmethod
-    def build_titles(cls: type[Self], pole: ODPTBusstopPole) -> dict[str, str]:
+    def build_titles(cls: type[Self], odpt_pole: ODPTBusstopPole) -> dict[str, str]:
 
-        titles = dict(pole.titles or {})
-        if pole.title:
-            titles.setdefault("ja", pole.title)
-        if pole.kana:
-            titles.setdefault("ja-Hrkt", pole.kana)
+        titles = dict(odpt_pole.titles or {})
+        if odpt_pole.title:
+            titles.setdefault("ja", odpt_pole.title)
+        if odpt_pole.kana:
+            titles.setdefault("ja-Hrkt", odpt_pole.kana)
         if "ja-Hrkt" in titles:
             titles["ja-Hrkt"] = titles["ja-Hrkt"].translate(KATAKANA_TO_HIRAGANA)
 
         return titles
 
     @classmethod
-    def build_stop(cls: type[Self], operator: Operator, pole: ODPTBusstopPole) -> Stop:
+    def build_pole(cls: type[Self], operator: Operator, odpt_pole: ODPTBusstopPole) -> Stop:
 
         return Stop(
-                id = pole.id,
-                name = pole.name(),
+                id = odpt_pole.id,
+                name = odpt_pole.name(),
                 operator_id = operator.id,
-                titles = cls.build_titles(pole),
-                parent_id = pole.id.rsplit(".", 1)[0],
-                platform = pole.platform_number,
+                titles = cls.build_titles(odpt_pole),
+                parent_id = odpt_pole.id.rsplit(".", 1)[0],
+                platform = odpt_pole.platform_number,
             )
 
     @classmethod
-    def build_parent(cls: type[Self], stop: Stop, parent: Stop | None) -> Stop:
+    def build_station(cls: type[Self], pole: Stop, parent: Stop | None) -> Stop:
 
-        if stop.parent_id is None:
-            raise ValueError(f"{stop.id} has no parent")
+        if pole.parent_id is None:
+            raise ValueError(f"{pole.id} has no parent")
 
         if parent is None:
             parent = Stop(
-                    id = stop.parent_id,
-                    name = stop.name.rsplit(".", 1)[0],
-                    operator_id = stop.operator_id,
+                    id = pole.parent_id,
+                    name = pole.name.rsplit(".", 1)[0],
+                    operator_id = pole.operator_id,
                 )
 
-        titles = stop.titles | parent.titles
+        titles = pole.titles | parent.titles
         if titles == parent.titles:
             return parent
 

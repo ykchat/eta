@@ -31,7 +31,7 @@ class GTFSStop(GTFSModel):
     stop_id: str
     stop_name: str
     location_type: str = ""  # 1: 停留所、0 or 空: 標柱
-    parent_station: str = "" # 標標柱の場合は属する停留所の stop_id
+    parent_station: str = "" # 標柱の場合は属する停留所の stop_id
     platform_code: str = ""  # のりば番号
 
     def name(self: Self, agency: GTFSAgency) -> str:

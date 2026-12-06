@@ -102,7 +102,7 @@ pixi run eta search stations 川崎駅
 検索結果の「名前」の列の値を指定して標柱を表示します。
 
 ```powershell
-pixi run eta search stops 川崎鶴見臨港バス株式会社.川崎駅西口.1510
+pixi run eta search poles 川崎鶴見臨港バス株式会社.川崎駅西口.1510
 ```
 
 ## コマンドリファレンス
@@ -160,7 +160,7 @@ pixi run eta search stations <検索文字列>
 ### 停留所の標柱を表示する
 
 ```powershell
-pixi run eta search stops <停留所の名前>
+pixi run eta search poles <停留所の名前>
 ```
 
 `eta search stations` の「名前」の列の値を指定します。

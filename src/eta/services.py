@@ -60,7 +60,7 @@ async def get_stations(context: Context, query: str | None) -> list[Stop]:
 
     return [station for station in stations if matches(station, query)]
 
-async def get_stops(context: Context, station: Stop) -> list[Stop]:
+async def get_poles(context: Context, station: Stop) -> list[Stop]:
 
     def order(stop: Stop) -> tuple[int, int, str]:
         if stop.platform is None:
@@ -69,7 +69,7 @@ async def get_stops(context: Context, station: Stop) -> list[Stop]:
             return (0, int(stop.platform), stop.name)
         return (1, 0, stop.platform)
 
-    return sorted(context.static_db().get_stops(station.id), key=order)
+    return sorted(context.static_db().get_poles(station.id), key=order)
 
 async def update_stops(context: Context, operator_name: str | None = None) -> list[Stop]:
 
