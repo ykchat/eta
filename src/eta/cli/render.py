@@ -43,6 +43,8 @@ def show_sources(sources: list[Source]) -> None:
     )
     table.add_column("取得元", style="bold")
     table.add_column("事業者数", justify="right")
+    table.add_column("停留所数", justify="right")
+    table.add_column("標柱数", justify="right")
     table.add_column("更新日時")
 
     for source in sources:
@@ -50,6 +52,8 @@ def show_sources(sources: list[Source]) -> None:
         table.add_row(
             escape(source.id),
             str(source.operator_count),
+            str(source.station_count),
+            str(source.pole_count),
             updated_at
         )
 

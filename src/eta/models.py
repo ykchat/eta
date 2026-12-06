@@ -10,6 +10,8 @@ class Source(BaseModel):
 
     id: str
     operator_count: int = 0
+    station_count: int = 0
+    pole_count: int = 0
     updated_at: datetime | None = None
 
 # 名前を言語ごとに持つモデル

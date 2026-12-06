@@ -36,9 +36,14 @@ DROP TABLE IF EXISTS updates;
 """
 
 GET_SOURCES_SQL = """
-SELECT updates.source_id, COUNT(operators.id), updates.updated_at
+SELECT updates.source_id,
+    COUNT(DISTINCT operators.id),
+    COUNT(stops.id) FILTER (WHERE json_extract(stops.stop, '$.parent_id') IS NULL),
+    COUNT(stops.id) FILTER (WHERE json_extract(stops.stop, '$.parent_id') IS NOT NULL),
+    updates.updated_at
 FROM updates
-LEFT JOIN operators ON operators.source_id = updates.source_id
+    LEFT JOIN operators ON operators.source_id = updates.source_id
+    LEFT JOIN stops ON stops.operator_id = operators.id
 WHERE updates.table_name = 'operators'
 GROUP BY updates.source_id
 ORDER BY updates.source_id
@@ -83,8 +88,14 @@ class SQLiteStaticDB:
         sources = self._connection.execute(GET_SOURCES_SQL).fetchall()
 
         return [
-                Source.model_validate({"id": id, "operator_count": operator_count, "updated_at": updated_at})
-                for id, operator_count, updated_at in sources
+                Source.model_validate({
+                    "id": id,
+                    "operator_count": operator_count,
+                    "station_count": station_count,
+                    "pole_count": pole_count,
+                    "updated_at": updated_at
+                })
+                for id, operator_count, station_count, pole_count, updated_at in sources
             ]
 
     def get_operator_by_id(self: Self, operator_id: str) -> Operator:
