@@ -19,7 +19,7 @@ async def test_build_models() -> None:
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=OPERATORS))) as client:
         (operator,) = await client.build(ODPTOperator, "odpt:Operator")
 
-    assert operator.id == "odpt.Operator:Toei"
+    assert operator.owl_same_as == "odpt.Operator:Toei"
 
 async def test_get_json() -> None:
 
