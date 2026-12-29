@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           environments: dev     # pytest と pyright が入っている環境
           locked: true          # pixi.lock のとおりに入れる(lock と pyproject.toml が食い違えば失敗)
@@ -35,7 +35,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.4
         with:
           environments: dev audit
           locked: true
