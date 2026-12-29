@@ -26,12 +26,12 @@ class ODPTJSONProvider:
     @classmethod
     def build_operator(cls: type[Self], operator: ODPTOperator) -> Operator:
 
-        titles = dict(operator.titles or {})
+        titles = dict(operator.odpt_operator_title or {})
 
-        if operator.title:
-            titles.setdefault("ja", operator.title)
+        if operator.dc_title:
+            titles.setdefault("ja", operator.dc_title)
 
-        return Operator(id=operator.id, name=operator.name(), titles=titles)
+        return Operator(id=operator.owl_same_as, name=operator.name(), titles=titles)
 
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
@@ -48,14 +48,14 @@ class ODPTJSONProvider:
         poles_by_station: dict[str, list[Pole]] = {}
         for odpt_pole in odpt_poles:
 
-            station_id = odpt_pole.id.rsplit(".", 1)[0]
+            station_id = odpt_pole.owl_same_as.rsplit(".", 1)[0]
             poles_by_station.setdefault(station_id, []).append(Pole(
-                id = odpt_pole.id,
+                id = odpt_pole.owl_same_as,
                 name = odpt_pole.name(),
                 operator_id = operator.id,
                 titles = cls.build_titles(odpt_pole),
                 station_id = station_id,
-                platform = odpt_pole.platform_number,
+                platform = odpt_pole.odpt_platform_number,
             ))
 
         stations: list[Station] = []
@@ -78,11 +78,11 @@ class ODPTJSONProvider:
     @classmethod
     def build_titles(cls: type[Self], odpt_pole: ODPTBusstopPole) -> dict[str, str]:
 
-        titles = dict(odpt_pole.titles or {})
-        if odpt_pole.title:
-            titles.setdefault("ja", odpt_pole.title)
-        if odpt_pole.kana:
-            titles.setdefault("ja-Hrkt", odpt_pole.kana)
+        titles = dict(odpt_pole.title or {})
+        if odpt_pole.dc_title:
+            titles.setdefault("ja", odpt_pole.dc_title)
+        if odpt_pole.odpt_kana:
+            titles.setdefault("ja-Hrkt", odpt_pole.odpt_kana)
         if "ja-Hrkt" in titles:
             titles["ja-Hrkt"] = titles["ja-Hrkt"].translate(KATAKANA_TO_HIRAGANA)
 

@@ -160,6 +160,17 @@ def test_build_titles_with_katakana(pole: dict[str, object]) -> None:
 
     assert titles == {"ja": "新宿駅西口", "ja-Hrkt": "しんじゅくえきにしぐち"}
 
+def test_build_titles_without_dc_title() -> None:
+
+    odpt_pole = ODPTBusstopPole.model_validate({
+            "owl:sameAs": "odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
+            "title": {"ja": "新宿駅西口", "en": "Shinjuku Sta. Nishiguchi (West Exit)"},
+        })
+
+    titles = ODPTJSONProvider.build_titles(odpt_pole)
+
+    assert titles == {"ja": "新宿駅西口", "en": "Shinjuku Sta. Nishiguchi (West Exit)"}
+
 async def test_get_stations_from_odpt() -> None:
 
     urls: list[httpx.URL] = []
