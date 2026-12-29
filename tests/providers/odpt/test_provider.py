@@ -6,7 +6,7 @@ import pytest
 
 from tests import helper
 from eta.errors import ConfigError
-from eta.models import Operator, Stop
+from eta.models import Operator, Station, Pole
 from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
 from eta.providers.odpt.client import ODPTClient
@@ -38,27 +38,29 @@ TOEI_OPERATOR = Operator(
         name="Toei",
         titles={"ja": "東京都交通局", "en": "Bureau of Transportation, Tokyo Metropolitan Government"}
     )
-TOEI_STATION = Stop(
-        id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702",
-        name="Toei.ShinjukuStationNishiguchi.702",
-        operator_id="odpt.Operator:Toei",
-        titles={"ja": "新宿駅西口", "en": "Shinjuku Sta. Nishiguchi (West Exit)", "ja-Hrkt": "しんじゅくえきにしぐち"},
-    )
-TOEI_POLE_1 = Stop(
+TOEI_POLE_1 = Pole(
         id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.1",
         name="Toei.ShinjukuStationNishiguchi.702.1",
         operator_id="odpt.Operator:Toei",
         titles={"ja": "新宿駅西口", "en": "Shinjuku Sta. Nishiguchi (West Exit)", "ja-Hrkt": "しんじゅくえきにしぐち"},
-        parent_id=TOEI_STATION.id,
+        station_id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702",
         platform="36",
     )
-TOEI_POLE_6 = Stop(
+TOEI_POLE_6 = Pole(
         id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702.6",
         name="Toei.ShinjukuStationNishiguchi.702.6",
         operator_id="odpt.Operator:Toei",
         titles={"ja": "新宿駅西口", "ja-Hrkt": "しんじゅくえきにしぐち"},
-        parent_id=TOEI_STATION.id,
+        station_id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702",
     )
+TOEI_STATION = Station(
+        id="odpt.BusstopPole:Toei.ShinjukuStationNishiguchi.702",
+        name="Toei.ShinjukuStationNishiguchi.702",
+        operator_id="odpt.Operator:Toei",
+        titles={"ja": "新宿駅西口", "en": "Shinjuku Sta. Nishiguchi (West Exit)", "ja-Hrkt": "しんじゅくえきにしぐち"},
+        poles=[TOEI_POLE_1, TOEI_POLE_6],
+    )
+TOEI_STATION_WITH_REVERSED_POLES = TOEI_STATION.model_copy(update={"poles": [TOEI_POLE_6, TOEI_POLE_1]})
 
 RINKO_FEED = ODPTGTFSFeed(operator="KawasakiTsurumiRinkoBus", name="allrinko", date="20261101")
 RINKO_AGENCY = (
@@ -79,19 +81,20 @@ RINKO_OPERATOR =  Operator(
         name = "川崎鶴見臨港バス株式会社",
         titles = {"ja": "川崎鶴見臨港バス株式会社"},
     )
-RINKO_KAWASAKI_STATION = Stop(
-        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
-        name="川崎鶴見臨港バス株式会社.川崎駅前.10",
-        operator_id="gtfs.Operator:川崎鶴見臨港バス株式会社",
-        titles={"ja": "川崎駅前", "en": "Kawasaki Sta."},
-    )
-RINKO_KAWASAKI_POLE = Stop(
+RINKO_KAWASAKI_POLE = Pole(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         operator_id="gtfs.Operator:川崎鶴見臨港バス株式会社",
         titles={"ja": "川崎駅前", "en": "Kawasaki Sta."},
-        parent_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
+        station_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
         platform="1",
+    )
+RINKO_KAWASAKI_STATION = Station(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10",
+        operator_id="gtfs.Operator:川崎鶴見臨港バス株式会社",
+        titles={"ja": "川崎駅前", "en": "Kawasaki Sta."},
+        poles=[RINKO_KAWASAKI_POLE],
     )
 
 def test_build_operator_with_titles_from_odpt() -> None:
@@ -123,29 +126,21 @@ def test_build_operator_without_any_title_from_odpt() -> None:
     assert ODPTJSONProvider.build_operator(odpt).titles == {}
 
 
-def test_build_stops_from_odpt() -> None:
+def test_build_stations_from_odpt() -> None:
 
-    poles = [ODPTBusstopPole.model_validate(pole) for pole in TOEI_ODPT_POLES]
+    odpt_poles = [ODPTBusstopPole.model_validate(odpt_pole) for odpt_pole in TOEI_ODPT_POLES]
 
-    stops = ODPTJSONProvider.build_stops(TOEI_OPERATOR, poles)
+    stations = ODPTJSONProvider.build_stations(TOEI_OPERATOR, odpt_poles)
 
-    assert len(stops) == 3
+    assert stations == [TOEI_STATION]
 
-    assert stops[0] == TOEI_STATION
-    assert stops[1] == TOEI_POLE_1
-    assert stops[2] == TOEI_POLE_6
+def test_build_stations_from_odpt_reversed() -> None:
 
-def test_build_stops_from_odpt_reversed() -> None:
+    odpt_poles = [ODPTBusstopPole.model_validate(odpt_pole) for odpt_pole in reversed(TOEI_ODPT_POLES)]
 
-    poles = [ODPTBusstopPole.model_validate(pole) for pole in reversed(TOEI_ODPT_POLES)]
+    stations = ODPTJSONProvider.build_stations(TOEI_OPERATOR, odpt_poles)
 
-    stops = ODPTJSONProvider.build_stops(TOEI_OPERATOR, poles)
-
-    assert len(stops) == 3
-
-    assert stops[0] == TOEI_STATION
-    assert stops[1] == TOEI_POLE_6
-    assert stops[2] == TOEI_POLE_1
+    assert stations == [TOEI_STATION_WITH_REVERSED_POLES]    # 標柱は出てきた順
 
 @pytest.mark.parametrize("pole", [
     {   # title にカタカナの読み仮名がある
@@ -165,17 +160,13 @@ def test_build_titles_with_katakana(pole: dict[str, object]) -> None:
 
     assert titles == {"ja": "新宿駅西口", "ja-Hrkt": "しんじゅくえきにしぐち"}
 
-async def test_get_stops_from_odpt() -> None:
+async def test_get_stations_from_odpt() -> None:
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=TOEI_ODPT_POLES, urls=urls))) as client:
-        stops_by_operator  = await ODPTJSONProvider(client).get_stops([TOEI_OPERATOR])
+        stations_by_operator = await ODPTJSONProvider(client).get_stations([TOEI_OPERATOR])
 
-    stops = stops_by_operator[TOEI_OPERATOR.id]
-    assert len(stops) == 3
-    assert stops[0] == TOEI_STATION
-    assert stops[1] == TOEI_POLE_1
-    assert stops[2] == TOEI_POLE_6
+    assert stations_by_operator == {TOEI_OPERATOR.id: [TOEI_STATION]}
 
     url = urls[0]
     assert url.params["odpt:operator"] == "odpt.Operator:Toei"
@@ -201,7 +192,7 @@ async def test_get_operators_from_gtfs() -> None:
 
     assert operators[0] == RINKO_OPERATOR
 
-def test_build_stops_from_gtfs() -> None:
+def test_build_stations_from_gtfs() -> None:
 
     translations = [
         GTFSTranslation.model_validate({
@@ -240,13 +231,11 @@ def test_build_stops_from_gtfs() -> None:
             }),
     ]
 
-    stops = ODPTGTFSProvider.build_stops(agency, gtfs_stops, translations)
+    stations = ODPTGTFSProvider.build_stations(agency, gtfs_stops, translations)
 
-    assert len(stops) == 2
-    assert stops[0] == RINKO_KAWASAKI_STATION
-    assert stops[1] == RINKO_KAWASAKI_POLE
+    assert stations == [RINKO_KAWASAKI_STATION]
 
-async def test_get_stops_from_gtfs() -> None:
+async def test_get_stations_from_gtfs() -> None:
 
     content = helper.make_zip({
             "agency.txt": RINKO_AGENCY,
@@ -255,14 +244,11 @@ async def test_get_stops_from_gtfs() -> None:
         })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        stops_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops([RINKO_OPERATOR])
+        stations_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stations([RINKO_OPERATOR])
 
-    stops = stops_by_operator[RINKO_OPERATOR.id]
-    assert len(stops) == 2
-    assert stops[0] == RINKO_KAWASAKI_STATION
-    assert stops[1] == RINKO_KAWASAKI_POLE
+    assert stations_by_operator == {RINKO_OPERATOR.id: [RINKO_KAWASAKI_STATION]}
 
-async def test_get_stops_from_gtfs_of_other_operator() -> None:
+async def test_get_stations_from_gtfs_of_other_operator() -> None:
 
     content = helper.make_zip({
             "agency.txt": RINKO_AGENCY,
@@ -271,9 +257,27 @@ async def test_get_stops_from_gtfs_of_other_operator() -> None:
         })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        stops_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stops([TOEI_OPERATOR])
+        stations_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stations([TOEI_OPERATOR])
 
-    assert stops_by_operator == {}
+    assert stations_by_operator == {}
+
+def test_build_stations_from_gtfs_without_parent() -> None:
+
+    agency = GTFSAgency.model_validate({
+            "agency_id": "5020001072478",
+            "agency_name": "川崎鶴見臨港バス株式会社",
+        })
+
+    gtfs_stops = [
+        GTFSStop.model_validate({
+                "stop_id": "20",
+                "stop_name": "川崎駅前",
+                "location_type": "0",
+            }),
+    ]
+
+    with pytest.raises(ValueError):
+        ODPTGTFSProvider.build_stations(agency, gtfs_stops, [])
 
 async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 

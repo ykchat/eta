@@ -1,7 +1,7 @@
 from typing import Self
 
 from eta import config
-from eta.models import Operator, Stop
+from eta.models import Operator, Station, Pole
 from eta.providers.odpt.client import ODPTClient
 from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
@@ -33,36 +33,47 @@ class ODPTJSONProvider:
 
         return Operator(id=operator.id, name=operator.name(), titles=titles)
 
-    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
+    async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
-        stops_by_operator: dict[str, list[Stop]] = {}
+        stations_by_operator: dict[str, list[Station]] = {}
         for operator in operators:
             odpt_poles = await self._client.build(ODPTBusstopPole, "odpt:BusstopPole", {"odpt:operator": operator.id})
-            stops_by_operator[operator.id] = ODPTJSONProvider.build_stops(operator, odpt_poles)
+            stations_by_operator[operator.id] = ODPTJSONProvider.build_stations(operator, odpt_poles)
 
-        return stops_by_operator
+        return stations_by_operator
 
     @classmethod
-    def build_stops(cls: type[Self], operator: Operator, odpt_poles: list[ODPTBusstopPole]) -> list[Stop]:
+    def build_stations(cls: type[Self], operator: Operator, odpt_poles: list[ODPTBusstopPole]) -> list[Station]:
 
-        stations: dict[str, Stop] = {}    # 停留所
-        poles: list[Stop] = []        # 標柱
+        poles_by_station: dict[str, list[Pole]] = {}
+        for odpt_pole in odpt_poles:
 
-        for odpt_pole in odpt_poles :
+            station_id = odpt_pole.id.rsplit(".", 1)[0]
+            poles_by_station.setdefault(station_id, []).append(Pole(
+                id = odpt_pole.id,
+                name = odpt_pole.name(),
+                operator_id = operator.id,
+                titles = cls.build_titles(odpt_pole),
+                station_id = station_id,
+                platform = odpt_pole.platform_number,
+            ))
 
-            pole = cls.build_pole(operator, odpt_pole)
-            poles.append(pole)
+        stations: list[Station] = []
+        for station_id, poles in poles_by_station.items():
 
-            parent_id = pole.parent_id
-            if parent_id is None:
-                raise ValueError(f"{pole.id} has no parent")
-            stations[parent_id] = cls.build_station(pole, stations.get(parent_id))
+            titles: dict[str, str] = {}
+            for pole in poles:
+                titles = pole.titles | titles    # 先に出てきた標柱の名前を優先する
 
-        stops: list[Stop] = []
-        stops.extend(stations.values())
-        stops.extend(poles)
+            stations.append(Station(
+                id = station_id,
+                name = station_id.split(":", 1)[1],
+                operator_id = operator.id,
+                titles = titles,
+                poles = poles,
+            ))
 
-        return stops
+        return stations
 
     @classmethod
     def build_titles(cls: type[Self], odpt_pole: ODPTBusstopPole) -> dict[str, str]:
@@ -76,38 +87,6 @@ class ODPTJSONProvider:
             titles["ja-Hrkt"] = titles["ja-Hrkt"].translate(KATAKANA_TO_HIRAGANA)
 
         return titles
-
-    @classmethod
-    def build_pole(cls: type[Self], operator: Operator, odpt_pole: ODPTBusstopPole) -> Stop:
-
-        return Stop(
-                id = odpt_pole.id,
-                name = odpt_pole.name(),
-                operator_id = operator.id,
-                titles = cls.build_titles(odpt_pole),
-                parent_id = odpt_pole.id.rsplit(".", 1)[0],
-                platform = odpt_pole.platform_number,
-            )
-
-    @classmethod
-    def build_station(cls: type[Self], pole: Stop, parent: Stop | None) -> Stop:
-
-        if pole.parent_id is None:
-            raise ValueError(f"{pole.id} has no parent")
-
-        if parent is None:
-            parent = Stop(
-                    id = pole.parent_id,
-                    name = pole.name.rsplit(".", 1)[0],
-                    operator_id = pole.operator_id,
-                )
-
-        titles = pole.titles | parent.titles
-        if titles == parent.titles:
-            return parent
-
-        return parent.model_copy(update={"titles": titles})
-
 
 class ODPTGTFSProvider:
 
@@ -135,11 +114,11 @@ class ODPTGTFSProvider:
 
         return Operator(id=agency.id(), name=agency.agency_name, titles={"ja": agency.agency_name})
 
-    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
+    async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
         operator_ids = {operator.id for operator in operators}
 
-        stops_by_operator: dict[str, list[Stop]] = {}
+        stations_by_operator: dict[str, list[Station]] = {}
         for feed in self._feeds:
 
             target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
@@ -151,12 +130,12 @@ class ODPTGTFSProvider:
 
             gtfs_stops = [GTFSStop.model_validate(row) for row in files["stops.txt"]]
             translations = [GTFSTranslation.model_validate(row) for row in files.get("translations.txt", [])]
-            stops_by_operator[agency.id()] = ODPTGTFSProvider.build_stops(agency, gtfs_stops, translations)
+            stations_by_operator[agency.id()] = ODPTGTFSProvider.build_stations(agency, gtfs_stops, translations)
 
-        return stops_by_operator
+        return stations_by_operator
 
     @classmethod
-    def build_stops(cls: type[Self], agency: GTFSAgency, gtfs_stops: list[GTFSStop], translations: list[GTFSTranslation]) -> list[Stop]:
+    def build_stations(cls: type[Self], agency: GTFSAgency, gtfs_stops: list[GTFSStop], translations: list[GTFSTranslation]) -> list[Station]:
 
         titles_by_stop_name: dict[str, dict[str, str]] = {}
         for translation in translations:
@@ -166,24 +145,43 @@ class ODPTGTFSProvider:
 
         gtfs_stops_by_id = {gtfs_stop.stop_id: gtfs_stop for gtfs_stop in gtfs_stops}
 
-        stops: list[Stop] = []
+        poles_by_station: dict[str, list[Pole]] = {}    # 停留所の stop_id ごと
         for gtfs_stop in gtfs_stops:
 
-            parent_id = None
-            if gtfs_stop.parent_station != "":
-                parent_id = gtfs_stops_by_id[gtfs_stop.parent_station].id(agency)
+            if gtfs_stop.location_type == "1":
+                continue
+
+            if gtfs_stop.parent_station == "":
+                raise ValueError(f"{gtfs_stop.stop_id} has no parent station")
 
             platform = None
             if gtfs_stop.platform_code != "":
                 platform = gtfs_stop.platform_code
 
-            stops.append(Stop(
+            poles_by_station.setdefault(gtfs_stop.parent_station, []).append(Pole(
                 id = gtfs_stop.id(agency),
                 name = gtfs_stop.name(agency),
                 operator_id = agency.id(),
-                titles = {"ja": gtfs_stop.stop_name} | titles_by_stop_name.get(gtfs_stop.stop_name, {}),
-                parent_id = parent_id,
+                titles = cls.build_titles(gtfs_stop, titles_by_stop_name),
+                station_id = gtfs_stops_by_id[gtfs_stop.parent_station].id(agency),
                 platform = platform,
             ))
 
-        return stops
+        stations: list[Station] = []
+        for stop_id, poles in poles_by_station.items():
+
+            gtfs_station = gtfs_stops_by_id[stop_id]
+            stations.append(Station(
+                id = gtfs_station.id(agency),
+                name = gtfs_station.name(agency),
+                operator_id = agency.id(),
+                titles = cls.build_titles(gtfs_station, titles_by_stop_name),
+                poles = poles,
+            ))
+
+        return stations
+
+    @classmethod
+    def build_titles(cls: type[Self], gtfs_stop: GTFSStop, titles_by_stop_name: dict[str, dict[str, str]]) -> dict[str, str]:
+
+        return {"ja": gtfs_stop.stop_name} | titles_by_stop_name.get(gtfs_stop.stop_name, {})
