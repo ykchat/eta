@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.markup import escape
 
-from eta.models import Source, Operator, Stop
+from eta.models import Source, Operator, Station, Pole
 from eta.errors import ConfigError
 
 console = Console()
@@ -84,7 +84,7 @@ def show_operators(operators: list[Operator], query: str | None) -> None:
 
     console.print(table)
 
-def show_stations(stations: list[Stop], operators: dict[str, Operator], query: str | None) -> None:
+def show_stations(stations: list[Station], operators: dict[str, Operator], query: str | None) -> None:
 
     if not stations:
         prefix = f"「{escape(query)}」に一致する" if query else ""
@@ -114,23 +114,23 @@ def show_stations(stations: list[Stop], operators: dict[str, Operator], query: s
 
     console.print(table)
 
-def show_poles(station: Stop, operator: Operator, stops: list[Stop]) -> None:
+def show_poles(station: Station, operator: Operator, poles: list[Pole]) -> None:
 
     title = f"{station.title('ja') or station.name}({operator.title('ja') or operator.name})の標柱"
 
-    if not stops:
+    if not poles:
         console.print(f"[yellow]{escape(title)}は見つかりません[/]")
         return
 
     table = Table(
-        title=f"{escape(title)}: {len(stops)} 件",
+        title=f"{escape(title)}: {len(poles)} 件",
         title_justify="left",
         header_style="bold cyan",
     )
     table.add_column("名前", style="bold", overflow="fold")
     table.add_column("のりば", justify="right")
 
-    for stop in stops:
+    for stop in poles:
         table.add_row(
             escape(stop.name),
             escape(stop.platform or "-"),

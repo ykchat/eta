@@ -1,4 +1,6 @@
-from eta.models import Source, TitledModel, Operator, Stop
+from collections.abc import Sequence
+
+from eta.models import Source, TitledModel, Operator, Stop, Station, Pole
 from eta.context import Context
 
 async def get_sources(context: Context) -> list[Source]:
@@ -22,7 +24,7 @@ async def get_operators(context: Context, query: str | None) -> list[Operator]:
 
     return [operator for operator in operators if matches(operator, query)]
 
-async def get_operators_by_id(context: Context, stops: list[Stop]) -> dict[str, Operator]:
+async def get_operators_by_id(context: Context, stops: Sequence[Stop]) -> dict[str, Operator]:
 
     operators_by_id: dict[str, Operator] = {}
     for stop in stops:
@@ -47,11 +49,11 @@ async def update_operators(context: Context, source_id: str | None = None) -> li
 
     return operators
 
-async def get_station_by_name(context: Context, name: str) -> Stop:
+async def get_station_by_name(context: Context, name: str) -> Station:
 
     return context.static_db().get_station_by_name(name)
 
-async def get_stations(context: Context, query: str | None) -> list[Stop]:
+async def get_stations(context: Context, query: str | None) -> list[Station]:
 
     stations = context.static_db().get_stations()
 
@@ -60,18 +62,18 @@ async def get_stations(context: Context, query: str | None) -> list[Stop]:
 
     return [station for station in stations if matches(station, query)]
 
-async def get_poles(context: Context, station: Stop) -> list[Stop]:
+async def get_poles(context: Context, station: Station) -> list[Pole]:
 
-    def order(stop: Stop) -> tuple[int, int, str]:
-        if stop.platform is None:
-            return (2, 0, stop.name)
-        if stop.platform.isdigit():
-            return (0, int(stop.platform), stop.name)
-        return (1, 0, stop.platform)
+    def order(pole: Pole) -> tuple[int, int, str]:
+        if pole.platform is None:
+            return (2, 0, pole.name)
+        if pole.platform.isdigit():
+            return (0, int(pole.platform), pole.name)
+        return (1, 0, pole.platform)
 
     return sorted(context.static_db().get_poles(station.id), key=order)
 
-async def update_stops(context: Context, operator_name: str | None = None) -> list[Stop]:
+async def update_stations(context: Context, operator_name: str | None = None) -> list[Station]:
 
     operators_by_source: dict[str, list[Operator]] = {}
     if operator_name is None:
@@ -81,16 +83,16 @@ async def update_stops(context: Context, operator_name: str | None = None) -> li
         operator = context.static_db().get_operator_by_name(operator_name)
         operators_by_source[context.static_db().get_source_id(operator)] = [operator]
 
-    stops_by_operator: dict[str, list[Stop]] = {}
+    stations_by_operator: dict[str, list[Station]] = {}
     for source_id, operators in operators_by_source.items():
         if len(operators) == 0:
             continue
         provider = await context.provider(source_id)
-        stops_by_operator |= await provider.get_stops(operators)
+        stations_by_operator |= await provider.get_stations(operators)
 
-    stops: list[Stop] = []
-    for operator_id, operator_stops in stops_by_operator.items():
-        context.static_db().save_stops(operator_id, operator_stops)
-        stops.extend(operator_stops)
+    stations: list[Station] = []
+    for operator_id, operator_stations in stations_by_operator.items():
+        context.static_db().save_stations(operator_id, operator_stations)
+        stations.extend(operator_stations)
 
-    return stops
+    return stations

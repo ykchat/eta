@@ -37,5 +37,15 @@ class Stop(TitledModel):
     id: str
     name: str
     operator_id: str
-    parent_id: str | None = None    # 標柱の場合は属する停留所
+
+# 標柱
+class Pole(Stop):
+
+    station_id: str                 # 属する停留所
     platform: str | None = None     # のりば番号
+
+# 停留所
+class Station(Stop):
+
+    poles: list[Pole] = Field(default_factory=list[Pole])
+

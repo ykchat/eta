@@ -3,7 +3,7 @@ from typing import Self
 import pytest
 
 from eta import services
-from eta.models import Source, Operator, Stop
+from eta.models import Source, Operator, Station, Pole
 
 pytestmark = pytest.mark.anyio
 
@@ -18,52 +18,53 @@ RINKO = Operator(
         titles={"ja": "川崎鶴見臨港バス"}
     )
 
-RINKO_STATION = Stop(
-        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
-        name="川崎鶴見臨港バス株式会社.川崎駅前.10",
-        operator_id=RINKO.id,
-        titles={"ja": "川崎駅前", "en": "Kawasaki Sta.", "ja-Hrkt": "かわさきえきまえ"},
-    )
-RINKO_POLE_1 = Stop(
+RINKO_POLE_1 = Pole(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
         operator_id=RINKO.id,
         titles={"ja": "川崎駅前"},
-        parent_id=RINKO_STATION.id,
+        station_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
     )
-RINKO_POLE_2 = Stop(
+RINKO_POLE_2 = Pole(
         id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.2",
         name="川崎鶴見臨港バス株式会社.川崎駅前.10.2",
         operator_id=RINKO.id,
         titles={"ja": "川崎駅前"},
-        parent_id=RINKO_STATION.id,
+        station_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
+    )
+RINKO_STATION = Station(
+        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
+        name="川崎鶴見臨港バス株式会社.川崎駅前.10",
+        operator_id=RINKO.id,
+        titles={"ja": "川崎駅前", "en": "Kawasaki Sta.", "ja-Hrkt": "かわさきえきまえ"},
+        poles=[RINKO_POLE_1, RINKO_POLE_2],
     )
 
 class FakeProvider:
 
-    def __init__(self: Self, operators: list[Operator], stops: list[Stop] | None = None) -> None:
+    def __init__(self: Self, operators: list[Operator], stations: list[Station] | None = None) -> None:
 
         self._operators = operators
-        self._stops = stops or []
+        self._stations = stations or []
 
     async def get_operators(self: Self) -> list[Operator]:
 
         return self._operators
 
-    async def get_stops(self: Self, operators: list[Operator]) -> dict[str, list[Stop]]:
+    async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
-        stops_by_operator: dict[str, list[Stop]] = {}
+        stations_by_operator: dict[str, list[Station]] = {}
         for operator in operators:
-            stops_by_operator[operator.id] = [stop for stop in self._stops if stop.operator_id == operator.id]
+            stations_by_operator[operator.id] = [station for station in self._stations if station.operator_id == operator.id]
 
-        return stops_by_operator
+        return stations_by_operator
 
 class FakeStaticDB:
 
     def __init__(self: Self, operators_by_source: dict[str, list[Operator]] | None = None) -> None:
 
         self.operators_by_source = operators_by_source or {}
-        self.stops_by_operator: dict[str, list[Stop]] = {}
+        self.stations_by_operator: dict[str, list[Station]] = {}
 
     def get_source_id(self: Self, operator: Operator) -> str:
 
@@ -113,7 +114,7 @@ class FakeStaticDB:
 
         self.operators_by_source[source_id] = operators
 
-    def get_station_by_name(self: Self, station_name: str) -> Stop:
+    def get_station_by_name(self: Self, station_name: str) -> Station:
 
         for station in self.get_stations():
             if station.name == station_name:
@@ -121,37 +122,25 @@ class FakeStaticDB:
 
         raise KeyError(station_name)
 
-    def get_stations(self: Self) -> list[Stop]:
+    def get_stations(self: Self) -> list[Station]:
 
-        stations: list[Stop] = []
-        for operator_stops in self.stops_by_operator.values():
-            for stop in operator_stops:
-                if stop.parent_id is None:
-                    stations.append(stop)
+        stations: list[Station] = []
+        for operator_stations in self.stations_by_operator.values():
+            stations.extend(operator_stations)
 
         return stations
 
-    def get_poles(self: Self, station_id: str) -> list[Stop]:
+    def get_poles(self: Self, station_id: str) -> list[Pole]:
 
-        poles: list[Stop] = []
-        for operator_stops in self.stops_by_operator.values():
-            for stop in operator_stops:
-                if stop.parent_id == station_id:
-                    poles.append(stop)
+        for station in self.get_stations():
+            if station.id == station_id:
+                return list(station.poles)
 
-        return poles
+        return []
 
-    def get_stops(self: Self) -> list[Stop]:
+    def save_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
 
-        stops: list[Stop] = []
-        for operator_stops in self.stops_by_operator.values():
-            stops.extend(operator_stops)
-
-        return stops
-
-    def save_stops(self: Self, operator_id: str, stops: list[Stop]) -> None:
-
-        self.stops_by_operator[operator_id] = stops
+        self.stations_by_operator[operator_id] = stations
 
 class FakeContext:
 
@@ -159,7 +148,7 @@ class FakeContext:
 
         self._providers = {
                 "odpt_json": FakeProvider([TOEI]),
-                "odpt_gtfs": FakeProvider([RINKO], [RINKO_POLE_1])
+                "odpt_gtfs": FakeProvider([RINKO], [RINKO_STATION])
             }
         self._static_db = FakeStaticDB(operators)
 
@@ -234,7 +223,7 @@ async def test_get_operators_by_id() -> None:
 async def test_get_station_by_name() -> None:
 
     context = FakeContext()
-    context.static_db().save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1])
+    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
 
     assert await services.get_station_by_name(context, RINKO_STATION.name) == RINKO_STATION
 
@@ -253,17 +242,17 @@ async def test_get_station_by_unknown_name() -> None:
     ("新宿", []),                  # 一致なし
     ("臨港", []),                  # 名前では検索しない
 ])
-async def test_get_stations(query: str | None, expected: list[Stop]) -> None:
+async def test_get_stations(query: str | None, expected: list[Station]) -> None:
 
     context = FakeContext()
-    context.static_db().save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1])
+    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
 
     assert await services.get_stations(context, query) == expected
 
-async def test_get_stops() -> None:
+async def test_get_poles() -> None:
 
     context = FakeContext()
-    context.static_db().save_stops(RINKO.id, [RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2])
+    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
 
     assert await services.get_poles(context, RINKO_STATION) == [RINKO_POLE_1, RINKO_POLE_2]
 
@@ -274,29 +263,29 @@ async def test_get_poles_in_order() -> None:
     pole_no = RINKO_POLE_1.model_copy(update={"id": "no_platform", "name": "no_platform"})
 
     context = FakeContext()
-    context.static_db().save_stops(RINKO.id, [RINKO_STATION, pole_no, pole_10, pole_2])
+    context.static_db().save_stations(RINKO.id, [RINKO_STATION.model_copy(update={"poles": [pole_no, pole_10, pole_2]})])
 
     assert await services.get_poles(context, RINKO_STATION) == [pole_2, pole_10, pole_no]
 
-async def test_update_stops() -> None:
+async def test_update_stations() -> None:
 
     context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
 
-    stops = await services.update_stops(context)
+    stations = await services.update_stations(context)
 
-    assert stops == [RINKO_POLE_1]
-    assert context.static_db().stops_by_operator == {TOEI.id: [], RINKO.id: [RINKO_POLE_1]}
+    assert stations == [RINKO_STATION]
+    assert context.static_db().stations_by_operator == {TOEI.id: [], RINKO.id: [RINKO_STATION]}
 
-async def test_update_stops_from_operator() -> None:
+async def test_update_stations_from_operator() -> None:
 
     context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
 
-    stops = await services.update_stops(context, RINKO.name)
+    stations = await services.update_stations(context, RINKO.name)
 
-    assert stops == [RINKO_POLE_1]
-    assert context.static_db().stops_by_operator == {RINKO.id: [RINKO_POLE_1]}
+    assert stations == [RINKO_STATION]
+    assert context.static_db().stations_by_operator == {RINKO.id: [RINKO_STATION]}
 
-async def test_update_stops_of_unknown_operator() -> None:
+async def test_update_stations_of_unknown_operator() -> None:
 
     with pytest.raises(KeyError):
-        await services.update_stops(FakeContext(), "Unknown")
+        await services.update_stations(FakeContext(), "Unknown")
