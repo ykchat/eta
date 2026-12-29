@@ -62,6 +62,10 @@ async def get_stations(context: Context, query: str | None) -> list[Station]:
 
     return [station for station in stations if matches(station, query)]
 
+async def get_pole_counts(context: Context) -> dict[str, int]:
+
+    return context.static_db().get_pole_counts()
+
 async def get_poles(context: Context, station: Station) -> list[Pole]:
 
     def order(pole: Pole) -> tuple[int, int, str]:

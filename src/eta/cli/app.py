@@ -44,9 +44,10 @@ def search(
         case Target.STATIONS:
 
             stations = context.call(services.get_stations, query)
+            pole_counts = context.call(services.get_pole_counts)
             operators = context.call(services.get_operators_by_id, stations)
 
-            render.show_stations(stations, operators, query)
+            render.show_stations(stations, operators, pole_counts, query)
 
         case Target.POLES:
 

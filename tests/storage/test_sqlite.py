@@ -215,6 +215,16 @@ def test_get_stations(tmp_path: Path) -> None:
 
         assert static_db.get_stations() == [RINKO_STATION_WITHOUT_POLES]    # 標柱は読まない
 
+def test_get_pole_counts(tmp_path: Path) -> None:
+
+    static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)
+
+    with closing(static_db.connection()):
+        static_db.save_stations(RINKO.id, [RINKO_STATION])
+        static_db.save_stations(TOEI.id, [TOEI_STATION])
+
+        assert static_db.get_pole_counts() == {RINKO_STATION.id: 2, TOEI_STATION.id: 1}
+
 def test_get_poles(tmp_path: Path) -> None:
 
     static_db = SQLiteStaticDB(tmp_path / SQLITE_FILE_NAME)

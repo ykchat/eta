@@ -184,6 +184,17 @@ class SQLiteStaticDB:
             for row in rows
         ]
 
+    def get_pole_counts(self: Self) -> dict[str, int]:
+
+        rows = self._connection.execute(
+                "SELECT station_id, COUNT(*) FROM poles GROUP BY station_id"
+            ).fetchall()
+
+        return {
+                station_id: count
+                for station_id, count in rows
+            }
+
     def get_poles(self: Self, station_id: str) -> list[Pole]:
 
         rows = self._connection.execute(
