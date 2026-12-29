@@ -130,6 +130,14 @@ class FakeStaticDB:
 
         return stations
 
+    def get_pole_counts(self: Self) -> dict[str, int]:
+
+        pole_counts: dict[str, int] = {}
+        for station in self.get_stations():
+            pole_counts[station.id] = len(station.poles)
+
+        return pole_counts
+
     def get_poles(self: Self, station_id: str) -> list[Pole]:
 
         for station in self.get_stations():
@@ -248,6 +256,13 @@ async def test_get_stations(query: str | None, expected: list[Station]) -> None:
     context.static_db().save_stations(RINKO.id, [RINKO_STATION])
 
     assert await services.get_stations(context, query) == expected
+
+async def test_get_pole_counts() -> None:
+
+    context = FakeContext()
+    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
+
+    assert await services.get_pole_counts(context) == {RINKO_STATION.id: 2}
 
 async def test_get_poles() -> None:
 

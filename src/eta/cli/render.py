@@ -84,7 +84,7 @@ def show_operators(operators: list[Operator], query: str | None) -> None:
 
     console.print(table)
 
-def show_stations(stations: list[Station], operators: dict[str, Operator], query: str | None) -> None:
+def show_stations(stations: list[Station], operators: dict[str, Operator], pole_counts: dict[str, int], query: str | None) -> None:
 
     if not stations:
         prefix = f"「{escape(query)}」に一致する" if query else ""
@@ -101,6 +101,7 @@ def show_stations(stations: list[Station], operators: dict[str, Operator], query
     table.add_column("かな")
     table.add_column("English", style="dim")
     table.add_column("事業者")
+    table.add_column("標柱数", justify="right")
 
     for station in stations:
         operator = operators[station.operator_id]
@@ -110,6 +111,7 @@ def show_stations(stations: list[Station], operators: dict[str, Operator], query
             escape(station.title("ja-Hrkt") or "-"),
             escape(station.title("en") or "-"),
             escape(operator.title("ja") or operator.name),
+            str(pole_counts.get(station.id, 0)),
         )
 
     console.print(table)
