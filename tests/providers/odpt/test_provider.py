@@ -34,7 +34,7 @@ TOEI_ODPT_POLES = [
 
 TOEI_STATION_WITH_REVERSED_POLES = TOEI_STATION.model_copy(update={"poles": [TOEI_POLE_6, TOEI_POLE_1]})
 
-RINKO_FEED = ODPTGTFSFeed(operator="KawasakiTsurumiRinkoBus", name="allrinko", date="20261101")
+RINKO_FEED = ODPTGTFSFeed(operator="KawasakiTsurumiRinkoBus", name="allrinko")
 RINKO_AGENCY = (
         "agency_id,agency_name\n"
         "5020001072478,川崎鶴見臨港バス株式会社\n"
@@ -266,7 +266,7 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     toml_dir.mkdir()
     toml_file = toml_dir / "odpt_gtfs.toml"
     toml_file.write_text(
-        '[[feeds]]\noperator = "KawasakiTsurumiRinkoBus"\nname = "allrinko"\ndate = "20261101"\n',
+        '[[feeds]]\noperator = "KawasakiTsurumiRinkoBus"\nname = "allrinko"\n',
         encoding="utf-8",
     )
 
@@ -280,6 +280,7 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     url = urls[0]
     assert url.path == "/api/v4/files/odpt/KawasakiTsurumiRinkoBus/allrinko.zip"
+    assert url.params["date"] == "current"
 
 def test_missing_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 

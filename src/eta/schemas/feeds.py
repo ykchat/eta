@@ -8,7 +8,6 @@ class ODPTGTFSFeed(BaseModel):
 
     operator: str
     name: str
-    date: str
 
     def id(self: Self) -> str:
 

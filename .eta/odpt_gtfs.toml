@@ -1,8 +1,6 @@
 [[feeds]]
 operator = "KawasakiTsurumiRinkoBus"
 name = "allrinko"
-date = "20261101"
 [[feeds]]
 operator = "KyotoBus"
 name = "AllLines"
-date = "20261230"

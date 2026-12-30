@@ -12,6 +12,7 @@ KATAKANA_TO_HIRAGANA = str.maketrans({chr(code): chr(code - 0x60) for code in ra
 
 JSON_SOURCE_ID = "odpt_json"
 GTFS_FEEDS_FILE_NAME = "odpt_gtfs.toml"
+GTFS_DATE = "current" 
 
 class ODPTJSONProvider:
 
@@ -126,7 +127,7 @@ class ODPTGTFSProvider:
     async def get_operators(self: Self) -> list[Operator]:
 
         target_file_names = ["agency.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, self._feed.date, target_file_names)
+        files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
         agency = GTFSAgency.model_validate(files["agency.txt"][0])
         operator = ODPTGTFSProvider.build_operator(agency)
 
@@ -140,7 +141,7 @@ class ODPTGTFSProvider:
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
         target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, self._feed.date, target_file_names)
+        files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
 
         agency = GTFSAgency.model_validate(files["agency.txt"][0])
         if agency.id() not in {operator.id for operator in operators}:

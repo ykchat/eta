@@ -59,7 +59,6 @@ ODPT配布GTFSのうち、取り込むデータセットを次のファイルに
 [[feeds]]
 operator = "KawasakiTsurumiRinkoBus"   # files/odpt/{operator}/{name}.zip
 name = "allrinko"
-date = "20261101"
 ```
 
 各項目の意味（各値は[ODPT データカタログ](https://ckan.odpt.org/dataset)で確認）:
