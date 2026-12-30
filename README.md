@@ -10,6 +10,7 @@
 ## 必要なもの
 
 - Windows
+- WSL 2
 - [pixi](https://pixi.sh/)
 - [ODPT開発者サイト](https://developer.odpt.org/)のアクセストークン（登録が必要）
 
@@ -175,7 +176,7 @@ pixi run eta search poles <停留所の名前>
 | ID | 説明 | 設定 |
 | --- | --- | --- |
 | `odpt_json` | ODPT APIから取得 | アクセストークンが必要 |
-| `odpt_gtfs.{operator}.{name}` | 登録したGTFから取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
+| `odpt_gtfs.{operator}.{name}` | 登録したGTFSから取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
 
 ## データの保存
 
@@ -224,7 +225,58 @@ pixi run -e dev test        # pytest
 ```
 
 CIではWindows上で型チェックとテストを実行します。
-プルリクエストごとにチェックされ、失敗するとマージできません。
+Pull Request ごとにチェックされ、失敗するとマージできません。
+
+### WSLでの開発
+
+1. Ubuntu へ git gh pixi をインストール
+
+   ```bash
+   sudo apt install -y git gh unzip
+   curl -fsSL https://pixi.sh/install.sh | sh
+   ```
+
+2. Ubuntu で GitHub にログイン、git 認証に gh を設定
+
+   ```bash
+   gh auth login
+   gh auth setup-git
+   ```
+
+3. Ubuntu へクローン
+
+   ```bash
+   git clone https://github.com/ykchat/eta.git ~/src/eta
+   cd ~/src/eta
+   pixi install -e dev
+   ```
+
+4. Ubuntu で VS Code を起動 (WSL 拡張機能のインストールが前提)
+
+   ```bash
+   code .
+   ```
+
+5. Ubuntu へ VS Code の各種拡張機能を インストール
+
+6. Ubuntu へ bws をインストール 
+
+   ```bash
+   curl https://bws.bitwarden.com/install | sh
+   ```
+
+7. Windows で WSLENV を設定
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("WSLENV", "BWS_ACCESS_TOKEN/u:BWS_PROJECT_ID/u", "User")
+   ```
+
+8. Ubuntu を再起動、Ubuntu へログイン
+
+   ```powershell
+   wsl --shutdown
+   wsl
+   ```
 
 ## データ利用について
 
