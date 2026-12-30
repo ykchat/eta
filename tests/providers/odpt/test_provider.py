@@ -5,7 +5,6 @@ import httpx
 import pytest
 
 from tests import helper
-from eta.errors import ConfigError
 from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
 from eta.providers.odpt.client import ODPTClient
@@ -130,7 +129,7 @@ async def test_get_stations_from_odpt() -> None:
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=TOEI_ODPT_POLES, urls=urls))) as client:
-        stations_by_operator = await ODPTJSONProvider(client).get_stations([TOEI])
+        stations_by_operator = await ODPTJSONProvider(client, "odpt_json").get_stations([TOEI])
 
     assert stations_by_operator == {TOEI.id: [TOEI_STATION]}
 
@@ -152,7 +151,7 @@ async def test_get_operators_from_gtfs() -> None:
     content = helper.make_zip({"agency.txt": RINKO_AGENCY})
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        operators = await ODPTGTFSProvider(client, [RINKO_FEED]).get_operators()
+        operators = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_operators()
 
     assert len(operators) == 1
 
@@ -224,7 +223,7 @@ async def test_get_stations_from_gtfs() -> None:
         })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        stations_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stations([RINKO])
+        stations_by_operator = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_stations([RINKO])
 
     assert stations_by_operator == {RINKO.id: [RINKO_STATION]}
 
@@ -237,7 +236,7 @@ async def test_get_stations_from_gtfs_of_other_operator() -> None:
         })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
-        stations_by_operator = await ODPTGTFSProvider(client, [RINKO_FEED]).get_stations([TOEI])
+        stations_by_operator = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_stations([TOEI])
 
     assert stations_by_operator == {}
 
@@ -271,19 +270,19 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
         encoding="utf-8",
     )
 
+    assert ODPTGTFSProvider.source_ids() == ["odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko"]
+
     content = helper.make_zip({"agency.txt": RINKO_AGENCY})
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, urls=urls))) as client:
-        await ODPTGTFSProvider(client).get_operators()
+        await ODPTGTFSProvider(client, "odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko").get_operators()
 
     url = urls[0]
     assert url.path == "/api/v4/files/odpt/KawasakiTsurumiRinkoBus/allrinko.zip"
 
-async def test_missing_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.chdir(tmp_path)
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock())) as client:
-        with pytest.raises(ConfigError):
-            ODPTGTFSProvider(client)
+    assert ODPTGTFSProvider.source_ids() == []

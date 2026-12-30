@@ -9,7 +9,7 @@ from eta.providers.odpt.provider import ODPTJSONProvider, ODPTGTFSProvider
 from eta.storage.base import StaticDB
 from eta.storage.sqlite import SQLiteStaticDB
 
-PROVIDERS: dict[str, Callable[[ODPTClient], Provider]] = {
+PROVIDER_CLASSES: dict[str, type[Provider]] = {
     "odpt_json": ODPTJSONProvider,
     "odpt_gtfs": ODPTGTFSProvider,
 }
@@ -25,17 +25,22 @@ class AppContext:
 
     def source_ids(self: Self) -> list[str]:
 
-        return list(PROVIDERS)
+        source_ids: list[str] = []
+        for provider_class in PROVIDER_CLASSES.values():
+            source_ids.extend(provider_class.source_ids())
+
+        return source_ids
 
     async def provider(self: Self, source_id: str) -> Provider:
 
-        if source_id not in PROVIDERS:
+        prefix = source_id.split(".", 1)[0]
+        if prefix not in PROVIDER_CLASSES:
             raise KeyError(source_id)
 
         if source_id not in self._providers:
             if self._client is None:
                 self._client = await self._stack.enter_async_context(aclosing(ODPTClient()))
-            self._providers[source_id] = PROVIDERS[source_id](self._client)
+            self._providers[source_id] = PROVIDER_CLASSES[prefix](self._client, source_id)
 
         return self._providers[source_id]
 
