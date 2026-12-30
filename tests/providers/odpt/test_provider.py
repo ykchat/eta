@@ -35,6 +35,7 @@ TOEI_ODPT_POLES = [
 TOEI_STATION_WITH_REVERSED_POLES = TOEI_STATION.model_copy(update={"poles": [TOEI_POLE_6, TOEI_POLE_1]})
 
 RINKO_FEED = ODPTGTFSFeed(operator="KawasakiTsurumiRinkoBus", name="allrinko")
+RINKO_FILE_URL = "https://files.example/odpt/KawasakiTsurumiRinkoBus/allrinko-20261101.zip"
 RINKO_AGENCY = (
         "agency_id,agency_name\n"
         "5020001072478,川崎鶴見臨港バス株式会社\n"
@@ -150,7 +151,7 @@ async def test_get_operators_from_gtfs() -> None:
 
     content = helper.make_zip({"agency.txt": RINKO_AGENCY})
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, location=RINKO_FILE_URL))) as client:
         operators = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_operators()
 
     assert len(operators) == 1
@@ -222,7 +223,7 @@ async def test_get_stations_from_gtfs() -> None:
             "translations.txt": RINKO_TRANSLATIONS,
         })
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, location=RINKO_FILE_URL))) as client:
         stations_by_operator = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_stations([RINKO])
 
     assert stations_by_operator == {RINKO.id: [RINKO_STATION]}
@@ -235,7 +236,7 @@ async def test_get_stations_from_gtfs_of_other_operator() -> None:
             "translations.txt": RINKO_TRANSLATIONS,
         })
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, location=RINKO_FILE_URL))) as client:
         stations_by_operator = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_stations([TOEI])
 
     assert stations_by_operator == {}
@@ -275,7 +276,7 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     content = helper.make_zip({"agency.txt": RINKO_AGENCY})
 
     urls: list[httpx.URL] = []
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, urls=urls))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, urls=urls, location=RINKO_FILE_URL))) as client:
         await ODPTGTFSProvider(client, "odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko").get_operators()
 
     url = urls[0]

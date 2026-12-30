@@ -127,7 +127,8 @@ class ODPTGTFSProvider:
     async def get_operators(self: Self) -> list[Operator]:
 
         target_file_names = ["agency.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
+        gtfs_file = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
+        files = gtfs_file.data
         agency = GTFSAgency.model_validate(files["agency.txt"][0])
         operator = ODPTGTFSProvider.build_operator(agency)
 
@@ -141,7 +142,8 @@ class ODPTGTFSProvider:
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
         target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
+        gtfs_files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
+        files = gtfs_files.data
 
         agency = GTFSAgency.model_validate(files["agency.txt"][0])
         if agency.id() not in {operator.id for operator in operators}:

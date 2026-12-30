@@ -13,6 +13,7 @@ from tests import helper
 pytestmark = pytest.mark.anyio
 
 OPERATORS = [{"owl:sameAs": "odpt.Operator:Toei", "dc:title": "東京都交通局"}]
+FILE_URL = "https://files.example/odpt/KawasakiTsurumiRinkoBus/allrinko-20261101.zip"
 
 async def test_build_models() -> None:
 
@@ -45,13 +46,23 @@ async def test_get_files() -> None:
     content = helper.make_zip({"agency.txt": "\ufeffagency_id,agency_name\n1,A\n", "stops.txt": "stop_id\n"})
     urls: list[httpx.URL] = []
 
-    async with aclosing(ODPTClient("SECRET", transport=helper.mock(body=content, urls=urls))) as client:
-        files = await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "20261101", ["agency.txt", "stops.txt"])
+    async with aclosing(ODPTClient("SECRET", transport=helper.mock(body=content, urls=urls, location=FILE_URL))) as client:
+        gtfs_files = await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "current", ["agency.txt", "stops.txt"])
 
-    assert files == {"agency.txt": [{"agency_id": "1", "agency_name": "A"}], "stops.txt": []}
+    assert gtfs_files.date == "20261101"
+    assert gtfs_files.data == {"agency.txt": [{"agency_id": "1", "agency_name": "A"}], "stops.txt": []}
+
     url = urls[0]
     assert url.path == "/api/v4/files/odpt/KawasakiTsurumiRinkoBus/allrinko.zip"
-    assert url.params["date"] == "20261101"
+    assert url.params["date"] == "current"
+
+async def test_get_files_without_redirect() -> None:
+
+    content = helper.make_zip({"agency.txt": "agency_id,agency_name\n1,A\n"})
+
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+        with pytest.raises(RuntimeError):
+            await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "current", ["agency.txt"])
 
 async def test_access_token_is_masked_on_error() -> None:
 

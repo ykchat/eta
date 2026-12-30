@@ -1,4 +1,5 @@
 import os
+import re
 import asyncio
 import io
 import csv
@@ -9,6 +10,7 @@ import httpx
 from pydantic import BaseModel
 
 from eta import config, errors
+from eta.schemas.gtfs import GTFSFiles
 
 ENV_FILE_NAME = "odpt.env"
 ACCESS_TOKEN_ENV = "ODPT_ACCESS_TOKEN"
@@ -77,9 +79,14 @@ class ODPTClient:
 
         return results
 
-    async def get_files(self, operator: str, name: str, date: str, target_file_names: Iterable[str]) -> dict[str, list[dict[str, str]]]:
+    async def get_files(self, operator: str, name: str, date: str, target_file_names: Iterable[str]) -> GTFSFiles:
 
         response = await self.get(f"files/odpt/{operator}/{name}.zip", {"date": date})
+
+        file_name = response.url.path.rsplit("/", 1)[-1]  # 転送先の {name}-YYYYMMDD.zip
+        match = re.fullmatch(rf"{re.escape(name)}-(\d{{8}})\.zip", file_name)
+        if match is None:
+            raise RuntimeError(f"{operator}/{name}: unexpected file name {file_name}")
 
         content =  response.content
 
@@ -93,7 +100,7 @@ class ODPTClient:
                     text = zip_file.read(target_file_name).decode("utf-8-sig")
                     files[target_file_name] = list(csv.DictReader(io.StringIO(text)))
 
-            return files
+            return GTFSFiles(date=match.group(1), data=files)
 
 
     async def build[M: BaseModel](self, model: type[M], rdf_type: str, params: dict[str, str] | None = None) -> list[M]:
