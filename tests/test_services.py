@@ -4,41 +4,9 @@ import pytest
 
 from eta import services
 from eta.models import Source, Operator, Station, Pole
+from tests.constants import TOEI, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
 
 pytestmark = pytest.mark.anyio
-
-TOEI = Operator(
-        id="odpt.Operator:Toei",
-        name="Toei",
-        titles={"ja": "東京都交通局", "en": "Bureau of Transportation, Tokyo Metropolitan Government"}
-    )
-RINKO = Operator(
-        id="odpt.Operator:Rinko",
-        name="Rinko",
-        titles={"ja": "川崎鶴見臨港バス"}
-    )
-
-RINKO_POLE_1 = Pole(
-        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.1",
-        name="川崎鶴見臨港バス株式会社.川崎駅前.10.1",
-        operator_id=RINKO.id,
-        titles={"ja": "川崎駅前"},
-        station_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
-    )
-RINKO_POLE_2 = Pole(
-        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10.2",
-        name="川崎鶴見臨港バス株式会社.川崎駅前.10.2",
-        operator_id=RINKO.id,
-        titles={"ja": "川崎駅前"},
-        station_id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
-    )
-RINKO_STATION = Station(
-        id="gtfs.BusstopPole:川崎鶴見臨港バス株式会社.川崎駅前.10",
-        name="川崎鶴見臨港バス株式会社.川崎駅前.10",
-        operator_id=RINKO.id,
-        titles={"ja": "川崎駅前", "en": "Kawasaki Sta.", "ja-Hrkt": "かわさきえきまえ"},
-        poles=[RINKO_POLE_1, RINKO_POLE_2],
-    )
 
 class FakeProvider:
 
@@ -189,7 +157,7 @@ async def test_get_sources() -> None:
     ("BUREAU", [TOEI]),    # 英語名
     ("交通", [TOEI]),      # 日本語名
     ("新宿", []),          # 一致なし
-    ("Rinko", []),         # 名前では検索しない
+    ("Toei", []),          # 名前では検索しない
 ])
 async def test_get_operators(query: str | None, expected: list[Operator]) -> None:
 
@@ -275,7 +243,7 @@ async def test_get_poles_in_order() -> None:
 
     pole_10 = RINKO_POLE_1.model_copy(update={"platform": "10"})
     pole_2 = RINKO_POLE_2.model_copy(update={"platform": "2"})
-    pole_no = RINKO_POLE_1.model_copy(update={"id": "no_platform", "name": "no_platform"})
+    pole_no = RINKO_POLE_1.model_copy(update={"id": "no_platform", "name": "no_platform", "platform": None})
 
     context = FakeContext()
     context.static_db().save_stations(RINKO.id, [RINKO_STATION.model_copy(update={"poles": [pole_no, pole_10, pole_2]})])
