@@ -67,6 +67,9 @@ date = "20261101"
 - `name`: フィードの名前（`.zip` は付けない）
 - `date`: 版の日付
 
+フィードごとに、`odpt_gtfs.{operator}.{name}` という取得元になります(例: `odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko`)。
+GTFS を使わない場合は、このファイルはなくてもかまいません。
+
 ## 最初の使い方
 
 まず事業者を取り込みます。ODPT API と、`.eta/odpt_gtfs.toml` に書いた GTFS の両方から取り込みます。
@@ -172,7 +175,7 @@ pixi run eta search poles <停留所の名前>
 | ID | 説明 | 設定 |
 | --- | --- | --- |
 | `odpt_json` | ODPT APIから取得 | アクセストークンが必要 |
-| `odpt_gtfs` | 登録したGTFSから取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
+| `odpt_gtfs.{operator}.{name}` | 登録したGTFから取得 | `.eta/odpt_gtfs.toml`とアクセストークンが必要 |
 
 ## データの保存
 

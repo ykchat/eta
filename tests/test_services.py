@@ -4,16 +4,23 @@ import pytest
 
 from eta import services
 from eta.models import Source, Operator, Station, Pole
+from eta.providers.odpt.client import ODPTClient
+
 from tests.constants import TOEI, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
 
 pytestmark = pytest.mark.anyio
 
 class FakeProvider:
 
-    def __init__(self: Self, operators: list[Operator], stations: list[Station] | None = None) -> None:
+    def __init__(self: Self, client: ODPTClient | None = None, source_id: str = "", operators: list[Operator] | None = None, stations: list[Station] | None = None) -> None:
 
-        self._operators = operators
+        self._operators = operators or []
         self._stations = stations or []
+
+    @classmethod
+    def source_ids(cls: type[Self]) -> list[str]:
+
+        return []
 
     async def get_operators(self: Self) -> list[Operator]:
 
@@ -123,8 +130,8 @@ class FakeContext:
     def __init__(self: Self, operators: dict[str, list[Operator]] | None = None) -> None:
 
         self._providers = {
-                "odpt_json": FakeProvider([TOEI]),
-                "odpt_gtfs": FakeProvider([RINKO], [RINKO_STATION])
+                "odpt_json": FakeProvider(operators=[TOEI]),
+                "odpt_gtfs": FakeProvider(operators=[RINKO], stations=[RINKO_STATION])
             }
         self._static_db = FakeStaticDB(operators)
 
