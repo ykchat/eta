@@ -1,17 +1,18 @@
 from typing import Self
 
 from eta import config
-from eta.models import Operator, Station, Pole
+from eta.models import Source, Operator, Station, Pole, StaticBundle
 from eta.providers.odpt.client import ODPTClient
 from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
 from eta.schemas.feeds import ODPTGTFSFeed, ODPTGTFSFeeds
-from eta.errors import ConfigError
+from eta.errors import ConfigError, UnsupportedError
 
 KATAKANA_TO_HIRAGANA = str.maketrans({chr(code): chr(code - 0x60) for code in range(0x30A1, 0x30F7)})
 
 JSON_SOURCE_ID = "odpt_json"
 GTFS_FEEDS_FILE_NAME = "odpt_gtfs.toml"
+GTFS_DATE = "current" 
 
 class ODPTJSONProvider:
 
@@ -42,6 +43,22 @@ class ODPTJSONProvider:
             titles.setdefault("ja", operator.dc_title)
 
         return Operator(id=operator.owl_same_as, name=operator.name(), titles=titles)
+
+    async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle:
+
+        operators = await self.get_operators()
+        if operator_name is not None:
+            operators = [operator for operator in operators if operator.name == operator_name]
+            if len(operators) == 0:
+                raise KeyError(operator_name)
+
+        stations = await self.get_stations(operators)
+
+        return StaticBundle(
+            source = Source(id=JSON_SOURCE_ID),
+            operators = operators,
+            stations = stations,
+        )
 
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
@@ -123,14 +140,31 @@ class ODPTGTFSProvider:
 
         return [feed.id() for feed in cls._feeds()]
 
-    async def get_operators(self: Self) -> list[Operator]:
+    async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle:
 
-        target_file_names = ["agency.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, self._feed.date, target_file_names)
+        if operator_name is not None:
+            raise UnsupportedError(f"{self._feed.id()}: operator_name is not supported")
+
+        target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
+        gtfs_files = await self._client.get_files(self._feed.operator, self._feed.name, GTFS_DATE, target_file_names)
+        files = gtfs_files.data
+
         agency = GTFSAgency.model_validate(files["agency.txt"][0])
         operator = ODPTGTFSProvider.build_operator(agency)
 
-        return [operator]
+        gtfs_stops = [GTFSStop.model_validate(row) for row in files["stops.txt"]]
+        translations = [GTFSTranslation.model_validate(row) for row in files.get("translations.txt", [])]
+        stations = ODPTGTFSProvider.build_stations(agency, gtfs_stops, translations)
+
+        return StaticBundle(
+            source = Source(id=self._feed.id(), start_on=gtfs_files.start_on),
+            operators = [operator],
+            stations = {operator.id: stations}
+        )
+
+    async def get_operators(self: Self) -> list[Operator]:
+
+        raise UnsupportedError(f"{self._feed.id()}: get_operators is not supported")
 
     @classmethod
     def build_operator(cls: type[Self], agency: GTFSAgency) -> Operator:
@@ -139,18 +173,15 @@ class ODPTGTFSProvider:
 
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
-        target_file_names = ["translations.txt", "agency.txt", "stops.txt"]
-        files = await self._client.get_files(self._feed.operator, self._feed.name, self._feed.date, target_file_names)
+        operator_ids = {operator.id for operator in operators}
 
-        agency = GTFSAgency.model_validate(files["agency.txt"][0])
-        if agency.id() not in {operator.id for operator in operators}:
-            return {}
+        bundle = await self.get_bundle()
+        stations_by_operator: dict[str, list[Station]] = {}
+        for operator_id, stations in bundle.stations.items():
+            if operator_id in operator_ids:
+                stations_by_operator[operator_id] = stations
 
-        gtfs_stops = [GTFSStop.model_validate(row) for row in files["stops.txt"]]
-        translations = [GTFSTranslation.model_validate(row) for row in files.get("translations.txt", [])]
-        stations = ODPTGTFSProvider.build_stations(agency, gtfs_stops, translations)
-
-        return {agency.id(): stations}
+        return stations_by_operator
 
     @classmethod
     def build_stations(cls: type[Self], agency: GTFSAgency, gtfs_stops: list[GTFSStop], translations: list[GTFSTranslation]) -> list[Station]:

@@ -1,11 +1,13 @@
 from typing import Self, Protocol
 
-from eta.models import Operator, Station
+from eta.models import Operator, Station, StaticBundle
 from eta.providers.odpt.client import ODPTClient
 
 class Provider(Protocol):
 
     def __init__(self: Self, client: ODPTClient, source_id: str) -> None: ...
+
+    async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle: ...
 
     async def get_operators(self: Self) -> list[Operator]: ...
 

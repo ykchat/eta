@@ -9,8 +9,7 @@
 
 ## 必要なもの
 
-- Windows
-- WSL 2
+- Windows（Windows + WSL 2）
 - [pixi](https://pixi.sh/)
 - [ODPT開発者サイト](https://developer.odpt.org/)のアクセストークン（登録が必要）
 
@@ -59,24 +58,23 @@ ODPT配布GTFSのうち、取り込むデータセットを次のファイルに
 [[feeds]]
 operator = "KawasakiTsurumiRinkoBus"   # files/odpt/{operator}/{name}.zip
 name = "allrinko"
-date = "20261101"
 ```
 
 各項目の意味（各値は[ODPT データカタログ](https://ckan.odpt.org/dataset)で確認）:
 
 - `operator`: 事業者（URL の `files/odpt/{operator}/…` の部分）
 - `name`: フィードの名前（`.zip` は付けない）
-- `date`: 版の日付
 
 フィードごとに、`odpt_gtfs.{operator}.{name}` という取得元になります(例: `odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko`)。
 GTFS を使わない場合は、このファイルはなくてもかまいません。
 
 ## 最初の使い方
 
-まず事業者を取り込みます。ODPT API と、`.eta/odpt_gtfs.toml` に書いた GTFS の両方から取り込みます。
+まず事業者と停留所・標柱を取り込みます。
+ODPT API と、`.eta/odpt_gtfs.toml` に書いた GTFS の両方から取り込みます。
 
 ```powershell
-pixi run eta update operators
+pixi run eta sources update
 ```
 
 取り込み後、事業者の一覧を確認できます。
@@ -91,13 +89,7 @@ pixi run eta search operators
 pixi run eta search operators 臨港
 ```
 
-次に停留所・標柱を取り込みます。
-
-```powershell
-pixi run eta update stops
-```
-
-取り込み後、名称の一部で停留所を検索します。
+名称の一部で停留所を検索します。
 
 ```powershell
 pixi run eta search stations 川崎駅
@@ -117,40 +109,37 @@ pixi run eta search poles 川崎鶴見臨港バス株式会社.川崎駅西口.1
 pixi run eta sources list
 ```
 
-取得元ごとに、取り込んだ事業者・停留所・標柱の数と、最後に取り込んだ日時を表示します。
+取得元ごとに、取り込んだ事業者・停留所・標柱の数と、
+`eta sources update` で最後に取り込んだ日時を表示します。
 まだ取り込んでいない場合は、件数が0、日時が `-` になります。
 
-### 事業者を取り込む
+### 取得元を取り込む
 
 ```powershell
-pixi run eta update operators
-pixi run eta update operators --source <取得元>
+pixi run eta sources update
+pixi run eta sources update <取得元>
+pixi run eta sources update <取得元> --operator <事業者の名前>
 ```
 
-取得元を指定しない場合は、すべての取得元の事業者を取り込みます。
-`--source` を指定すると、その取得元の事業者だけを取り込みます（ほかの取得元の事業者は残ります）。
-`--source` には、`eta sources list` の「取得元」の列の値を指定します。
+事業者と停留所・標柱を、取得元ごとにまとめて取り込みます。
+取得元を指定しない場合は、すべての取得元のデータを取り込みます。
+取得元を指定すると、その取得元のデータだけを取り込みます（ほかの取得元のデータは残ります）。
+取得元には、`eta sources list` の「取得元」の列の値を指定します。
+
+`--operator` を指定すると、その事業者の停留所・標柱だけを取り込みます（ほかの事業者のデータは残ります）。
+`--operator` は、取得元と一緒に指定します。現在は `odpt_json` だけに対応しています。
+`--operator` には、`eta search operators --source odpt_json` の「名前」の列の値を指定します。
 
 ### 事業者を検索する
 
 ```powershell
 pixi run eta search operators
 pixi run eta search operators <検索文字列>
+pixi run eta search operators <検索文字列> --source <取得元>
 ```
 
 検索対象は、事業者の日本語・英語表記です（大文字・小文字は区別しません）。
-
-### 停留所・標柱を取り込む
-
-```powershell
-pixi run eta update stops
-pixi run eta update stops --operator <事業者の名前>
-```
-
-事前に事業者を取り込んでおく必要があります。
-事業者を指定しない場合は、すべての事業者の停留所・標柱を取り込みます。
-`--operator` を指定すると、その事業者の停留所・標柱だけを取り込みます（ほかの事業者の停留所・標柱は残ります）。
-`--operator` には、`eta search operators` の「名前」の列の値を指定します。
+`--source` を指定すると、その取得元の事業者を検索します。現在は `odpt_json` だけに対応しています。
 
 ### 停留所を検索する
 
@@ -185,8 +174,7 @@ pixi run eta search poles <停留所の名前>
 
 ```powershell
 Remove-Item .cache/eta.sqlite3
-pixi run eta update operators
-pixi run eta update stops
+pixi run eta sources update
 ```
 
 ## Bitwarden Secrets Managerを使う
@@ -201,7 +189,7 @@ ODPTアクセストークンをBitwarden Secrets Managerで管理する場合:
 ```powershell
 $env:BWS_ACCESS_TOKEN = Read-Host "BWS access token" -MaskInput
 $env:BWS_PROJECT_ID = "<プロジェクトID>"
-pixi run eta-bws update operators
+pixi run eta-bws sources update
 ```
 
 `$env:` で設定した値は、ターミナルを閉じると消えます。
@@ -215,7 +203,7 @@ Remove-Variable token
 ```
 
 `pixi run eta-bws <コマンド>` を使う場合、通常の `pixi run eta <コマンド>` を置き換えます。
-ODPT につながないコマンド（`sources list` 、 `search`）は、どちらで実行しても構いません。
+取得元につながないコマンド（`sources list` と、`--source` を指定しない `search`）は、どちらで実行しても構いません。
 
 ## 開発
 
@@ -257,7 +245,7 @@ Pull Request ごとにチェックされ、失敗するとマージできませ�
    code .
    ```
 
-5. Ubuntu へ VS Code の各種拡張機能を インストール
+5. Ubuntu へ VS Code の各種拡張機能(Python, Pylanceなど)をインストール
 
 6. Ubuntu へ bws をインストール 
 

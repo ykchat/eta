@@ -4,13 +4,18 @@ import sqlite3
 from typing import Self
 
 from eta import config
-from eta.models import Source, Operator, Station, Pole
+from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundle
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
-SCHEMA_VERSION = 26122901
+SCHEMA_VERSION = 27010202
 
 CREATE_SQL = """
+CREATE TABLE IF NOT EXISTS sources (
+    id          TEXT PRIMARY KEY,   -- id of Source
+    start_on    TEXT,               -- 開始日 YYYYMMDD
+    updated_at  TEXT NOT NULL       -- ISO 8601(UTC)
+);
 CREATE TABLE IF NOT EXISTS operators (
     id        TEXT PRIMARY KEY,   -- id of Operator
     source_id TEXT NOT NULL,      -- id of Source
@@ -27,35 +32,31 @@ CREATE TABLE IF NOT EXISTS poles (
     station_id  TEXT NOT NULL,      -- id of Station
     pole        TEXT NOT NULL       -- json of Pole
 );
-CREATE TABLE IF NOT EXISTS updates (
-    table_name  TEXT NOT NULL,            -- name of Table
-    source_id   TEXT NOT NULL,            -- id of Source
-    updated_at  TEXT NOT NULL,            -- ISO 8601(UTC)
-    PRIMARY KEY (table_name, source_id)
-);
 """
 
 DROP_SQL = """
+DROP TABLE IF EXISTS sources;
 DROP TABLE IF EXISTS operators;
 DROP TABLE IF EXISTS stations;
 DROP TABLE IF EXISTS poles;
 DROP TABLE IF EXISTS updates;
 """
 
-GET_SOURCES_SQL = """
+GET_SOURCE_STATS_SQL = """
 SELECT
-    updates.source_id,
+    ids.source_id,
+    sources.start_on,
+    sources.updated_at,
     COUNT(DISTINCT operators.id),
     COUNT(DISTINCT stations.id),
-    COUNT(poles.id),
-    updates.updated_at
-FROM updates
-    LEFT JOIN operators ON operators.source_id = updates.source_id
+    COUNT(poles.id)
+FROM (SELECT source_id FROM operators UNION SELECT id FROM sources) AS ids
+    LEFT JOIN sources ON sources.id = ids.source_id
+    LEFT JOIN operators ON operators.source_id = ids.source_id
     LEFT JOIN stations ON stations.operator_id = operators.id
     LEFT JOIN poles ON poles.station_id = stations.id
-WHERE updates.table_name = 'operators'
-GROUP BY updates.source_id
-ORDER BY updates.source_id
+GROUP BY ids.source_id
+ORDER BY ids.source_id
 """
 
 class SQLiteStaticDB:
@@ -80,32 +81,51 @@ class SQLiteStaticDB:
 
         return self._connection
 
-    def get_source_id(self: Self, operator: Operator) -> str:
+    def get_source_stats(self) -> list[SourceStats]:
 
-        row = self._connection.execute(
-                "SELECT source_id FROM operators WHERE id = ?",
-                (operator.id,),
-            )   .fetchone()
-
-        if row is None:
-            raise KeyError(operator.id)
-
-        return row[0]
-
-    def get_sources(self) -> list[Source]:
-
-        sources = self._connection.execute(GET_SOURCES_SQL).fetchall()
+        sources = self._connection.execute(GET_SOURCE_STATS_SQL).fetchall()
 
         return [
-                Source.model_validate({
-                    "id": id,
+                SourceStats.model_validate({
+                    "source": {"id": id, "start_on": start_on, "updated_at": updated_at},
                     "operator_count": operator_count,
                     "station_count": station_count,
                     "pole_count": pole_count,
                     "updated_at": updated_at
                 })
-                for id, operator_count, station_count, pole_count, updated_at in sources
+                for id, start_on, updated_at, operator_count, station_count, pole_count in sources
             ]
+
+    def save_source_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        for operator in self.get_operators(bundle.source.id):
+            self._delete_stations(operator.id)    # いなくなった事業者の停留所も消す
+        self._delete_operators(bundle.source.id)
+
+        self._insert_operators(bundle.source.id, bundle.operators)
+        for operator_id, stations in bundle.stations.items():
+            self._insert_stations(operator_id, stations)
+
+        self._save_source(bundle.source)
+
+    def save_operator_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        for operator in bundle.operators:
+            self._delete_operator(operator.id)
+        self._insert_operators(bundle.source.id, bundle.operators)
+
+        for operator_id, stations in bundle.stations.items():
+            self._delete_stations(operator_id)
+            self._insert_stations(operator_id, stations)
+
+        self._save_source(bundle.source)
+
+    def _save_source(self: Self, source: Source) -> None:
+
+        self._connection.execute(
+            "INSERT OR REPLACE INTO sources (id, start_on, updated_at) VALUES (?, ?, ?)",
+            (source.id, source.start_on, datetime.now(timezone.utc).isoformat()),
+        )    
 
     def get_operator_by_id(self: Self, operator_id: str) -> Operator:
 
@@ -115,18 +135,6 @@ class SQLiteStaticDB:
 
         if row is None:
             raise KeyError(operator_id)
-
-        return Operator.model_validate_json(row[0])
-
-    def get_operator_by_name(self: Self, operator_name: str) -> Operator:
-
-        row = self._connection.execute(
-                "SELECT operator FROM operators WHERE json_extract(operator, '$.name') = ?",
-                (operator_name,),
-            ).fetchone()
-
-        if row is None:
-            raise KeyError(operator_name)
 
         return Operator.model_validate_json(row[0])
 
@@ -147,19 +155,20 @@ class SQLiteStaticDB:
                 for row in rows
             ]
 
-    def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
+    def _delete_operators(self: Self, source_id: str) -> None:
 
         self._connection.execute("DELETE FROM operators WHERE source_id = ?", (source_id,))
+
+    def _delete_operator(self: Self, operator_id: str) -> None:
+
+        self._connection.execute("DELETE FROM operators WHERE id = ?", (operator_id,))
+
+    def _insert_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
 
         self._connection.executemany(
             "INSERT INTO operators (id, source_id, operator) VALUES (?, ?, ?)",
             [(operator.id, source_id, operator.model_dump_json()) for operator in operators],
-        )
-
-        self._connection.execute(
-            "INSERT OR REPLACE INTO updates (table_name, source_id, updated_at) VALUES ('operators', ?, ?)",
-            (source_id, datetime.now(timezone.utc).isoformat()),
-        )
+        )        
 
     def get_station_by_name(self: Self, station_name: str) -> Station:
 
@@ -207,10 +216,12 @@ class SQLiteStaticDB:
                 for row in rows
             ]
 
-    def save_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
+    def _delete_stations(self: Self, operator_id: str) -> None:
 
         self._connection.execute("DELETE FROM stations WHERE operator_id = ?", (operator_id,))
         self._connection.execute("DELETE FROM poles WHERE operator_id = ?", (operator_id,))
+
+    def _insert_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
 
         station_rows: list[tuple[str, str, str]] = []
         pole_rows: list[tuple[str, str, str, str]] = []
