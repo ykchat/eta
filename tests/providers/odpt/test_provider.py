@@ -4,13 +4,15 @@ from contextlib import aclosing
 import httpx
 import pytest
 
-from tests import helper
 from eta.schemas.odpt import ODPTOperator, ODPTBusstopPole
 from eta.schemas.gtfs import GTFSTranslation, GTFSAgency, GTFSStop
-from eta.providers.odpt.client import ODPTClient
-from eta.providers.odpt.provider import ODPTJSONProvider
-from eta.providers.odpt.provider import ODPTGTFSProvider
 from eta.schemas.feeds import ODPTGTFSFeed
+from eta.models import Source, StaticBundle
+from eta.providers.odpt.client import ODPTClient
+from eta.providers.odpt.provider import ODPTJSONProvider, ODPTGTFSProvider
+from eta.errors import UnsupportedError
+
+from tests import helper
 from tests.constants import TOEI, RINKO, TOEI_STATION, TOEI_POLE_1, TOEI_POLE_6, RINKO_STATION
 
 pytestmark = pytest.mark.anyio
@@ -137,6 +139,29 @@ async def test_get_stations_from_odpt() -> None:
     url = urls[0]
     assert url.params["odpt:operator"] == "odpt.Operator:Toei"
 
+async def test_get_bundle_from_gtfs() -> None:
+
+    content = helper.make_zip({
+            "agency.txt": RINKO_AGENCY,
+            "stops.txt": RINKO_STOPS,
+            "translations.txt": RINKO_TRANSLATIONS,
+        })
+
+    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, location=RINKO_FILE_URL))) as client:
+        bundle = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_bundle()
+
+    assert bundle == StaticBundle(
+        source=Source(id=RINKO_FEED.id(), start_on="20261101"),
+        operators=[RINKO],
+        stations={RINKO.id: [RINKO_STATION]},
+    )
+
+async def test_get_bundle_from_gtfs_with_operator() -> None:
+
+    async with aclosing(ODPTClient("dummy", transport=helper.mock())) as client:
+        with pytest.raises(UnsupportedError):    # GTFS は事業者の指定に対応していない
+            await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_bundle(RINKO.name)
+
 def test_build_operator_from_gtfs() -> None:
 
     agency = GTFSAgency.model_validate({
@@ -149,7 +174,10 @@ def test_build_operator_from_gtfs() -> None:
 
 async def test_get_operators_from_gtfs() -> None:
 
-    content = helper.make_zip({"agency.txt": RINKO_AGENCY})
+    content = helper.make_zip({
+            "agency.txt": RINKO_AGENCY,
+            "stops.txt": RINKO_STOPS,
+        })
 
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, location=RINKO_FILE_URL))) as client:
         operators = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_operators()
@@ -273,7 +301,10 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     assert ODPTGTFSProvider.source_ids() == ["odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko"]
 
-    content = helper.make_zip({"agency.txt": RINKO_AGENCY})
+    content = helper.make_zip({
+            "agency.txt": RINKO_AGENCY,
+            "stops.txt": RINKO_STOPS,
+        })
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content, urls=urls, location=RINKO_FILE_URL))) as client:

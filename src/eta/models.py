@@ -57,3 +57,11 @@ class Station(Stop):
 
     poles: list[Pole] = Field(default_factory=list[Pole])
 
+# 取得元毎の静的データ
+class StaticBundle(BaseModel):
+
+    model_config = ConfigDict(frozen=True)
+
+    source: Source
+    operators: list[Operator]
+    stations: dict[str, list[Station]]

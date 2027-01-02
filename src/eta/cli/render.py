@@ -8,7 +8,7 @@ from rich.table import Table
 from rich.markup import escape
 
 from eta.models import SourceStats, Operator, Station, Pole
-from eta.errors import ConfigError
+from eta.errors import ConfigError, UnsupportedError
 
 console = Console()
 
@@ -19,6 +19,9 @@ def handle_errors[**P, T](command: Callable[P, T]) -> Callable[P, T]:
         try:
             return command(*args, **kwargs)
         except ConfigError as error:
+            console.print(f"[red]{escape(str(error))}[/]")
+            raise typer.Exit(1)
+        except UnsupportedError as error:
             console.print(f"[red]{escape(str(error))}[/]")
             raise typer.Exit(1)
         except KeyError  as error:
