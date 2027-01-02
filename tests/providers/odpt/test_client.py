@@ -49,7 +49,7 @@ async def test_get_files() -> None:
     async with aclosing(ODPTClient("SECRET", transport=helper.mock(body=content, urls=urls, location=FILE_URL))) as client:
         gtfs_files = await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "current", ["agency.txt", "stops.txt"])
 
-    assert gtfs_files.date == "20261101"
+    assert gtfs_files.start_on == "20261101"
     assert gtfs_files.data == {"agency.txt": [{"agency_id": "1", "agency_name": "A"}], "stops.txt": []}
 
     url = urls[0]

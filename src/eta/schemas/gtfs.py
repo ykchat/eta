@@ -47,5 +47,5 @@ class GTFSFiles(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    date: str                               # 開始日
+    start_on: str                               # 開始日
     data: dict[str, list[dict[str, str]]]  # ファイル名／データ

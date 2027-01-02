@@ -100,7 +100,7 @@ class ODPTClient:
                     text = zip_file.read(target_file_name).decode("utf-8-sig")
                     files[target_file_name] = list(csv.DictReader(io.StringIO(text)))
 
-            return GTFSFiles(date=match.group(1), data=files)
+            return GTFSFiles(start_on=match.group(1), data=files)
 
 
     async def build[M: BaseModel](self, model: type[M], rdf_type: str, params: dict[str, str] | None = None) -> list[M]:
