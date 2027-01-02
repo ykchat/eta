@@ -242,29 +242,6 @@ async def test_get_operators(query: str | None, expected: list[Operator]) -> Non
 
     assert await services.get_operators(context, query) == expected
 
-async def test_update_operators() -> None:
-
-    context = FakeContext()
-
-    operators = await services.update_operators(context)
-
-    assert operators == [TOEI, RINKO]
-    assert context.static_db().operators_by_source == {"odpt_json": [TOEI], "odpt_gtfs": [RINKO]}
-
-async def test_update_operators_from_source() -> None:
-
-    context = FakeContext({"odpt_json": [], "odpt_gtfs": []})
-
-    operators = await services.update_operators(context, "odpt_gtfs")
-
-    assert operators == [RINKO]
-    assert context.static_db().operators_by_source == {"odpt_json": [], "odpt_gtfs": [RINKO]}
-
-async def test_update_operators_of_unknown_source() -> None:
-
-    with pytest.raises(KeyError):
-        await services.update_operators(FakeContext(), "unknown")
-
 async def test_get_operators_by_id() -> None:
 
     context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
@@ -326,26 +303,3 @@ async def test_get_poles_in_order() -> None:
     context.static_db().save_stations(RINKO.id, [RINKO_STATION.model_copy(update={"poles": [pole_no, pole_10, pole_2]})])
 
     assert await services.get_poles(context, RINKO_STATION) == [pole_2, pole_10, pole_no]
-
-async def test_update_stations() -> None:
-
-    context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
-
-    stations = await services.update_stations(context)
-
-    assert stations == [RINKO_STATION]
-    assert context.static_db().stations_by_operator == {TOEI.id: [], RINKO.id: [RINKO_STATION]}
-
-async def test_update_stations_from_operator() -> None:
-
-    context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})
-
-    stations = await services.update_stations(context, RINKO.name)
-
-    assert stations == [RINKO_STATION]
-    assert context.static_db().stations_by_operator == {RINKO.id: [RINKO_STATION]}
-
-async def test_update_stations_of_unknown_operator() -> None:
-
-    with pytest.raises(KeyError):
-        await services.update_stations(FakeContext(), "Unknown")

@@ -52,22 +52,6 @@ async def get_operators_by_id(context: Context, stops: Sequence[Stop]) -> dict[s
 
     return operators_by_id
 
-async def update_operators(context: Context, source_id: str | None = None) -> list[Operator]:
-
-    if source_id is None:
-        target_source_ids = context.source_ids()
-    else:
-        target_source_ids = [source_id]
-
-    operators: list[Operator] = []
-    for target_source_id in target_source_ids:
-        provider = await context.provider(target_source_id)
-        operators_from_source = await provider.get_operators()
-        context.static_db().save_operators(target_source_id, operators_from_source)
-        operators.extend(operators_from_source)
-
-    return operators
-
 async def get_station_by_name(context: Context, name: str) -> Station:
 
     return context.static_db().get_station_by_name(name)
@@ -95,27 +79,3 @@ async def get_poles(context: Context, station: Station) -> list[Pole]:
         return (1, 0, pole.platform)
 
     return sorted(context.static_db().get_poles(station.id), key=order)
-
-async def update_stations(context: Context, operator_name: str | None = None) -> list[Station]:
-
-    operators_by_source: dict[str, list[Operator]] = {}
-    if operator_name is None:
-        for source_id in context.source_ids():
-            operators_by_source[source_id] = context.static_db().get_operators(source_id)
-    else:
-        operator = context.static_db().get_operator_by_name(operator_name)
-        operators_by_source[context.static_db().get_source_id(operator)] = [operator]
-
-    stations_by_operator: dict[str, list[Station]] = {}
-    for source_id, operators in operators_by_source.items():
-        if len(operators) == 0:
-            continue
-        provider = await context.provider(source_id)
-        stations_by_operator |= await provider.get_stations(operators)
-
-    stations: list[Station] = []
-    for operator_id, operator_stations in stations_by_operator.items():
-        context.static_db().save_stations(operator_id, operator_stations)
-        stations.extend(operator_stations)
-
-    return stations

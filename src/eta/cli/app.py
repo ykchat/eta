@@ -11,7 +11,6 @@ class Target(StrEnum):
     OPERATORS = "operators"
     STATIONS = "stations"
     POLES = "poles"
-    STOPS = "stops"
 
 app = typer.Typer(
     help="Show bus arrival information.",
@@ -59,44 +58,6 @@ def search(
             operators = context.call(services.get_operators_by_id, [station])
 
             render.show_poles(station, operators[station.operator_id], poles)
-
-        case Target.STOPS:
-            raise typer.BadParameter("search 'stations' or 'poles' instead")
-
-@app.command("update", help="Import local data.")
-@render.handle_errors
-def update(
-    target: Annotated[Target, typer.Argument(help="What to update")],
-    source_id: Annotated[str | None, typer.Option("--source", help="Source to import (operators only)")] = None,
-    operator_name: Annotated[str | None, typer.Option("--operator", help="Operator to import (stops only)")] = None,
-) -> None:
-
-    match target:
-
-        case Target.OPERATORS:
-
-            if operator_name is not None:
-                raise typer.BadParameter("--operator is only for stops")
-
-            operators = context.call(services.update_operators, source_id)
-
-            render.console.print(f"事業者を {len(operators)} 件取り込みました")
-
-        case Target.STATIONS:
-            raise typer.BadParameter("stations are imported by 'update stops'")
-
-        case Target.POLES:
-            raise typer.BadParameter("poles are imported by 'update stops'")
-
-        case Target.STOPS:
-
-            if source_id is not None:
-                raise typer.BadParameter("--source is only for operators")
-            stations = context.call(services.update_stations, operator_name)
-
-            pole_count = sum(len(station.poles) for station in stations)
-
-            render.console.print(f"停留所を {len(stations)} 件、標柱を {pole_count} 件取り込みました")
 
 @sources_app.command("list", help="List data sources.")
 @render.handle_errors
