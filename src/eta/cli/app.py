@@ -104,3 +104,27 @@ def list_sources() -> None:
 
     sources = context.call(services.get_source_stats)
     render.show_sources(sources)
+
+@sources_app.command("update", help="Import data from sources.")
+@render.handle_errors
+def update_sources(
+    source_id: Annotated[str | None, typer.Argument(metavar="SOURCE", help="Source to import (all when omitted)")] = None,
+    operator_name: Annotated[str | None, typer.Option("--operator", help="Operator to import (needs a source)")] = None,
+) -> None:
+
+    if operator_name is not None and source_id is None:
+        raise typer.BadParameter("--operator needs a source")
+
+    bundles = context.call(services.update_sources, source_id, operator_name)
+
+    operator_count = 0
+    station_count = 0
+    pole_count = 0
+    for bundle in bundles:
+        operator_count += len(bundle.operators)
+        for stations in bundle.stations.values():
+            station_count += len(stations)
+            for station in stations:
+                pole_count += len(station.poles)
+
+    render.console.print(f"事業者を {operator_count} 件、停留所を {station_count} 件、標柱を {pole_count} 件取り込みました")
