@@ -8,9 +8,14 @@ from eta.models import Source, Operator, Station, Pole
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
-SCHEMA_VERSION = 26122901
+SCHEMA_VERSION = 27010201
 
 CREATE_SQL = """
+CREATE TABLE IF NOT EXISTS sources (
+    id          TEXT PRIMARY KEY,   -- id of Source
+    start_on    TEXT,               -- 開始日 YYYYMMDD
+    updated_at  TEXT NOT NULL       -- ISO 8601(UTC)
+);
 CREATE TABLE IF NOT EXISTS operators (
     id        TEXT PRIMARY KEY,   -- id of Operator
     source_id TEXT NOT NULL,      -- id of Source
@@ -36,6 +41,7 @@ CREATE TABLE IF NOT EXISTS updates (
 """
 
 DROP_SQL = """
+DROP TABLE IF EXISTS sources;
 DROP TABLE IF EXISTS operators;
 DROP TABLE IF EXISTS stations;
 DROP TABLE IF EXISTS poles;
