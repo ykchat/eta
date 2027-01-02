@@ -3,7 +3,7 @@ import zipfile
 
 import httpx
 
-def mock(status: int = 200, body: object = None, urls: list[httpx.URL] | None = None, location: str | None = None) -> httpx.MockTransport:
+def mock_fixed(status: int = 200, body: object = None, urls: list[httpx.URL] | None = None, location: str | None = None) -> httpx.MockTransport:
 
     def respond(request: httpx.Request) -> httpx.Response:
         if urls is not None:
@@ -13,6 +13,13 @@ def mock(status: int = 200, body: object = None, urls: list[httpx.URL] | None = 
         if isinstance(body, bytes):
             return httpx.Response(status, content=body)
         return httpx.Response(status, json=body)
+
+    return httpx.MockTransport(respond)
+
+def mock_by_path(bodies: dict[str, object]) -> httpx.MockTransport:
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=bodies[request.url.path])
 
     return httpx.MockTransport(respond)
 

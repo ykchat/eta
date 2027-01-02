@@ -17,7 +17,7 @@ FILE_URL = "https://files.example/odpt/KawasakiTsurumiRinkoBus/allrinko-20261101
 
 async def test_build_models() -> None:
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=OPERATORS))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed(body=OPERATORS))) as client:
         (operator,) = await client.build(ODPTOperator, "odpt:Operator")
 
     assert operator.owl_same_as == "odpt.Operator:Toei"
@@ -25,7 +25,7 @@ async def test_build_models() -> None:
 async def test_get_json() -> None:
 
     urls: list[httpx.URL] = []
-    async with aclosing(ODPTClient("SECRET", transport=helper.mock(body=OPERATORS, urls=urls))) as client:
+    async with aclosing(ODPTClient("SECRET", transport=helper.mock_fixed(body=OPERATORS, urls=urls))) as client:
         await client.get_json("odpt:BusstopPole", {"dc:title": "新宿駅西口"})
 
     url = urls[0]
@@ -37,7 +37,7 @@ async def test_truncated_results() -> None:
 
     results = [{"owl:sameAs": f"odpt.BusstopPole:Test.{number}"} for number in range(MAX_RESULTS)]
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=results))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed(body=results))) as client:
         with pytest.raises(RuntimeError):
             await client.get_json("odpt:BusstopPole")
 
@@ -46,7 +46,7 @@ async def test_get_files() -> None:
     content = helper.make_zip({"agency.txt": "\ufeffagency_id,agency_name\n1,A\n", "stops.txt": "stop_id\n"})
     urls: list[httpx.URL] = []
 
-    async with aclosing(ODPTClient("SECRET", transport=helper.mock(body=content, urls=urls, location=FILE_URL))) as client:
+    async with aclosing(ODPTClient("SECRET", transport=helper.mock_fixed(body=content, urls=urls, location=FILE_URL))) as client:
         gtfs_files = await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "current", ["agency.txt", "stops.txt"])
 
     assert gtfs_files.start_on == "20261101"
@@ -60,13 +60,13 @@ async def test_get_files_without_redirect() -> None:
 
     content = helper.make_zip({"agency.txt": "agency_id,agency_name\n1,A\n"})
 
-    async with aclosing(ODPTClient("dummy", transport=helper.mock(body=content))) as client:
+    async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed(body=content))) as client:
         with pytest.raises(RuntimeError):
             await client.get_files("KawasakiTsurumiRinkoBus", "allrinko", "current", ["agency.txt"])
 
 async def test_access_token_is_masked_on_error() -> None:
 
-    async with aclosing(ODPTClient("SECRET", transport=helper.mock(status=429, body=OPERATORS))) as client:
+    async with aclosing(ODPTClient("SECRET", transport=helper.mock_fixed(status=429, body=OPERATORS))) as client:
         with pytest.raises(httpx.HTTPStatusError) as error:
             await client.get_json("odpt:Operator")
 
@@ -107,7 +107,7 @@ async def test_access_token_from_env_file(tmp_path: Path, monkeypatch: pytest.Mo
     env_file.write_text("ODPT_ACCESS_TOKEN=FROM_FILE\n")
 
     urls: list[httpx.URL] = []
-    async with aclosing(ODPTClient(transport=helper.mock(body=OPERATORS, urls=urls))) as client:
+    async with aclosing(ODPTClient(transport=helper.mock_fixed(body=OPERATORS, urls=urls))) as client:
         await client.get_json("odpt:Operator")
 
     assert urls[0].params["acl:consumerKey"] == "FROM_FILE"

@@ -44,6 +44,22 @@ class ODPTJSONProvider:
 
         return Operator(id=operator.owl_same_as, name=operator.name(), titles=titles)
 
+    async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle:
+
+        operators = await self.get_operators()
+        if operator_name is not None:
+            operators = [operator for operator in operators if operator.name == operator_name]
+            if len(operators) == 0:
+                raise KeyError(operator_name)
+
+        stations = await self.get_stations(operators)
+
+        return StaticBundle(
+            source = Source(id=JSON_SOURCE_ID),
+            operators = operators,
+            stations = stations,
+        )
+
     async def get_stations(self: Self, operators: list[Operator]) -> dict[str, list[Station]]:
 
         stations_by_operator: dict[str, list[Station]] = {}
@@ -123,7 +139,6 @@ class ODPTGTFSProvider:
     def source_ids(cls: type[Self]) -> list[str]:
 
         return [feed.id() for feed in cls._feeds()]
-
 
     async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle:
 
