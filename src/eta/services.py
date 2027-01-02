@@ -34,9 +34,13 @@ def matches(target: TitledModel, query: str) -> bool:
 
     return any(query in title.casefold() for title in target.titles.values())
 
-async def get_operators(context: Context, query: str | None) -> list[Operator]:
+async def get_operators(context: Context, query: str | None, source_id: str | None = None) -> list[Operator]:
 
-    operators = context.static_db().get_operators()
+    if source_id is None:
+        operators = context.static_db().get_operators()
+    else:
+        provider = await context.provider(source_id)
+        operators = await provider.get_operators()
 
     if not query:
         return operators

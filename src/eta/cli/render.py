@@ -62,15 +62,17 @@ def show_sources(sources: list[SourceStats]) -> None:
 
     console.print(table)
 
-def show_operators(operators: list[Operator], query: str | None) -> None:
+def show_operators(operators: list[Operator], query: str | None, source_id: str | None = None) -> None:
+
+    where = f"({escape(source_id)})" if source_id else ""
 
     if not operators:
-        prefix = f"「{escape(query)}」に一致する" if query else ""
-        console.print(f"[yellow]{prefix}事業者は見つかりません[/]")
+        what = f"「{escape(query)}」に一致する" if query else ""
+        console.print(f"[yellow]{what}事業者{where}は見つかりません[/]")
         return
 
     table = Table(
-        title=f"事業者: {len(operators)} 件",
+        title=f"事業者{where}: {len(operators)} 件",
         title_justify="left",
         header_style="bold cyan",
     )

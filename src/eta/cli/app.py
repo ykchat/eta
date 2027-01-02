@@ -30,15 +30,19 @@ app.add_typer(sources_app, name="sources")
 def search(
     target: Annotated[Target, typer.Argument(help="What to search")],
     query: Annotated[str | None, typer.Argument(help="Part of a name (all when omitted)")] = None,
+    source_id: Annotated[str | None, typer.Option("--source", help="Source to search on the server (operators only)")] = None,
 ) -> None:
+
+    if source_id is not None and target != Target.OPERATORS:
+        raise typer.BadParameter("--source is only for operators")
 
     match target:
 
         case Target.OPERATORS:
 
-            operators = context.call(services.get_operators, query)
+            operators = context.call(services.get_operators, query, source_id)
 
-            render.show_operators(operators, query)
+            render.show_operators(operators, query, source_id)
 
         case Target.STATIONS:
 

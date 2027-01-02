@@ -217,6 +217,14 @@ async def test_get_operators(query: str | None, expected: list[Operator]) -> Non
 
     assert await services.get_operators(context, query) == expected
 
+async def test_get_operators_from_source() -> None:
+
+    context = FakeContext()    # DB は空
+
+    operators = await services.get_operators(context, None, "odpt_json")
+
+    assert operators == [TOEI]    # DB ではなく、provider から取る
+
 async def test_get_operators_by_id() -> None:
 
     context = FakeContext({"odpt_json": [TOEI], "odpt_gtfs": [RINKO]})

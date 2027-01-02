@@ -207,17 +207,9 @@ def test_build_operator_from_gtfs() -> None:
 
 async def test_get_operators_from_gtfs() -> None:
 
-    content = helper.make_zip({
-            "agency.txt": RINKO_AGENCY,
-            "stops.txt": RINKO_STOPS,
-        })
-
-    async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed(body=content, location=RINKO_FILE_URL))) as client:
-        operators = await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_operators()
-
-    assert len(operators) == 1
-
-    assert operators[0] == RINKO
+    async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed())) as client:
+        with pytest.raises(UnsupportedError):    # GTFS はサーバの事業者を探せない
+            await ODPTGTFSProvider(client, RINKO_FEED.id(), [RINKO_FEED]).get_operators()
 
 def test_build_stations_from_gtfs() -> None:
 
@@ -341,7 +333,7 @@ async def test_feeds_from_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     urls: list[httpx.URL] = []
     async with aclosing(ODPTClient("dummy", transport=helper.mock_fixed(body=content, urls=urls, location=RINKO_FILE_URL))) as client:
-        await ODPTGTFSProvider(client, "odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko").get_operators()
+        await ODPTGTFSProvider(client, "odpt_gtfs.KawasakiTsurumiRinkoBus.allrinko").get_bundle()
 
     url = urls[0]
     assert url.path == "/api/v4/files/odpt/KawasakiTsurumiRinkoBus/allrinko.zip"

@@ -164,9 +164,7 @@ class ODPTGTFSProvider:
 
     async def get_operators(self: Self) -> list[Operator]:
 
-        bundle = await self.get_bundle()
-
-        return bundle.operators
+        raise UnsupportedError(f"{self._feed.id()}: get_operators is not supported")
 
     @classmethod
     def build_operator(cls: type[Self], agency: GTFSAgency) -> Operator:
