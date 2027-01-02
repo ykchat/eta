@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from eta.models import Source, SourceStats, TitledModel, Operator, Stop, Station, Pole
+from eta.models import Source, SourceStats, TitledModel, Operator, Stop, Station, Pole, StaticBundle
 from eta.context import Context
 
 async def get_source_stats(context: Context) -> list[SourceStats]:
@@ -8,6 +8,25 @@ async def get_source_stats(context: Context) -> list[SourceStats]:
     stats_by_id = {stats.source.id: stats for stats in context.static_db().get_source_stats()}
 
     return [stats_by_id.get(id, SourceStats(source=Source(id=id))) for id in context.source_ids()]
+
+async def update_sources(context: Context, source_id: str | None = None, operator_name: str | None = None) -> list[StaticBundle]:
+
+    if source_id is None:
+        target_source_ids = context.source_ids()
+    else:
+        target_source_ids = [source_id]
+
+    bundles: list[StaticBundle] = []
+    for target_source_id in target_source_ids:
+        provider = await context.provider(target_source_id)
+        bundle = await provider.get_bundle(operator_name)
+        if operator_name is None:
+            context.static_db().save_source_bundle(bundle)
+        else:
+            context.static_db().save_operator_bundle(bundle)
+        bundles.append(bundle)
+
+    return bundles
 
 def matches(target: TitledModel, query: str) -> bool:
 

@@ -6,7 +6,7 @@ from eta import services
 from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundle
 from eta.providers.odpt.client import ODPTClient
 
-from tests.constants import TOEI, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
+from tests.constants import TOEI, KEIO, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
 
 pytestmark = pytest.mark.anyio
 
@@ -193,6 +193,40 @@ async def test_get_sources_stats() -> None:
     sources = await services.get_source_stats(context)
 
     assert [(source.source.id, source.operator_count) for source in sources] == [("odpt_json", 0), ("odpt_gtfs", 1)]
+
+async def test_update_sources() -> None:
+
+    context = FakeContext()
+
+    bundles = await services.update_sources(context)
+
+    assert [bundle.source.id for bundle in bundles] == ["odpt_json", "odpt_gtfs"]
+    assert context.static_db().operators_by_source == {"odpt_json": [TOEI], "odpt_gtfs": [RINKO]}
+    assert context.static_db().stations_by_operator == {TOEI.id: [], RINKO.id: [RINKO_STATION]}
+    assert list(context.static_db().sources_by_id) == ["odpt_json", "odpt_gtfs"]
+
+async def test_update_sources_from_source() -> None:
+
+    context = FakeContext()
+
+    await services.update_sources(context, "odpt_gtfs")
+
+    assert context.static_db().operators_by_source == {"odpt_gtfs": [RINKO]}
+    assert list(context.static_db().sources_by_id) == ["odpt_gtfs"]
+
+async def test_update_sources_with_operator() -> None:
+
+    context = FakeContext({"odpt_json": [KEIO]})
+
+    await services.update_sources(context, "odpt_json", TOEI.name)
+
+    assert context.static_db().operators_by_source == {"odpt_json": [KEIO, TOEI]}    # 指定していない事業者は残る
+    assert context.static_db().stations_by_operator == {TOEI.id: []}
+
+async def test_update_sources_of_unknown_source() -> None:
+
+    with pytest.raises(KeyError):
+        await services.update_sources(FakeContext(), "unknown")
 
 @pytest.mark.parametrize(("query", "expected"), [
     (None, [TOEI, RINKO]), # 指定なしなら、全事業者
