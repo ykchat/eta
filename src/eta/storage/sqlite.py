@@ -8,7 +8,7 @@ from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundl
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
-SCHEMA_VERSION = 27010201
+SCHEMA_VERSION = 27010202
 
 CREATE_SQL = """
 CREATE TABLE IF NOT EXISTS sources (
@@ -31,12 +31,6 @@ CREATE TABLE IF NOT EXISTS poles (
     operator_id TEXT NOT NULL,      -- id of Operator
     station_id  TEXT NOT NULL,      -- id of Station
     pole        TEXT NOT NULL       -- json of Pole
-);
-CREATE TABLE IF NOT EXISTS updates (
-    table_name  TEXT NOT NULL,            -- name of Table
-    source_id   TEXT NOT NULL,            -- id of Source
-    updated_at  TEXT NOT NULL,            -- ISO 8601(UTC)
-    PRIMARY KEY (table_name, source_id)
 );
 """
 
@@ -189,11 +183,6 @@ class SQLiteStaticDB:
 
         self._delete_operators(source_id)
         self._insert_operators(source_id, operators)
-
-        self._connection.execute(
-            "INSERT OR REPLACE INTO updates (table_name, source_id, updated_at) VALUES ('operators', ?, ?)",
-            (source_id, datetime.now(timezone.utc).isoformat()),
-        )
 
     def _delete_operators(self: Self, source_id: str) -> None:
 
