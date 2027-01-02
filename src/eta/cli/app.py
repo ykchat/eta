@@ -102,5 +102,5 @@ def update(
 @render.handle_errors
 def list_sources() -> None:
 
-    sources = context.call(services.get_sources)
+    sources = context.call(services.get_source_stats)
     render.show_sources(sources)

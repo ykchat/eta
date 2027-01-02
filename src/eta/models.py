@@ -9,10 +9,18 @@ class Source(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     id: str
+    start_on: str | None = None
+    updated_at: datetime | None = None
+
+# 取得元の集計
+class SourceStats(BaseModel):
+
+    model_config = ConfigDict(frozen=True)
+
+    source: Source
     operator_count: int = 0
     station_count: int = 0
     pole_count: int = 0
-    updated_at: datetime | None = None
 
 # 名前を言語ごとに持つモデル
 class TitledModel(BaseModel):

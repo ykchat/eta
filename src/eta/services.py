@@ -1,13 +1,13 @@
 from collections.abc import Sequence
 
-from eta.models import Source, TitledModel, Operator, Stop, Station, Pole
+from eta.models import Source, SourceStats, TitledModel, Operator, Stop, Station, Pole
 from eta.context import Context
 
-async def get_sources(context: Context) -> list[Source]:
+async def get_source_stats(context: Context) -> list[SourceStats]:
 
-    sources_by_id = {source.id: source for source in context.static_db().get_sources()}
+    stats_by_id = {stats.source.id: stats for stats in context.static_db().get_source_stats()}
 
-    return [sources_by_id.get(id, Source(id=id)) for id in context.source_ids()]
+    return [stats_by_id.get(id, SourceStats(source=Source(id=id))) for id in context.source_ids()]
 
 def matches(target: TitledModel, query: str) -> bool:
 

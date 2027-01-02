@@ -3,7 +3,7 @@ from typing import Self
 import pytest
 
 from eta import services
-from eta.models import Source, Operator, Station, Pole
+from eta.models import Source, SourceStats, Operator, Station, Pole
 from eta.providers.odpt.client import ODPTClient
 
 from tests.constants import TOEI, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
@@ -49,10 +49,10 @@ class FakeStaticDB:
 
         raise KeyError(operator.id)
 
-    def get_sources(self: Self) -> list[Source]:
+    def get_source_stats(self: Self) -> list[SourceStats]:
 
         return [
-            Source(id=source_id, operator_count=len(operators))
+            SourceStats(source=Source(id=source_id), operator_count=len(operators))
             for source_id, operators in self.operators_by_source.items()
         ]
 
@@ -150,13 +150,13 @@ class FakeContext:
 
         return self._static_db
 
-async def test_get_sources() -> None:
+async def test_get_sources_stats() -> None:
 
     context = FakeContext({"odpt_gtfs": [RINKO]})
 
-    sources = await services.get_sources(context)
+    sources = await services.get_source_stats(context)
 
-    assert [(source.id, source.operator_count) for source in sources] == [("odpt_json", 0), ("odpt_gtfs", 1)]
+    assert [(source.source.id, source.operator_count) for source in sources] == [("odpt_json", 0), ("odpt_gtfs", 1)]
 
 @pytest.mark.parametrize(("query", "expected"), [
     (None, [TOEI, RINKO]), # 指定なしなら、全事業者

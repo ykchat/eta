@@ -26,30 +26,30 @@ def test_folder_is_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 
     assert path.parent.exists()
 
-def test_get_sources(static_db: SQLiteStaticDB) -> None:
+def test_get_source_stats(static_db: SQLiteStaticDB) -> None:
 
-    assert static_db.get_sources() == []      # まだ何も取り込んでいない
+    assert static_db.get_source_stats() == []      # まだ何も取り込んでいない
 
     static_db.save_operators("odpt_json", [TOEI, KEIO])
     static_db.save_operators("odpt_gtfs", [RINKO])
 
-    gtfs, json = static_db.get_sources()
+    gtfs, json = static_db.get_source_stats()
 
-    assert (gtfs.id, gtfs.operator_count) == ("odpt_gtfs", 1)
-    assert (json.id, json.operator_count) == ("odpt_json", 2)
-    assert json.updated_at is not None
+    assert (gtfs.source.id, gtfs.operator_count) == ("odpt_gtfs", 1)
+    assert (json.source.id, json.operator_count) == ("odpt_json", 2)
+    assert json.source.updated_at is None
 
-def test_get_sources_stops(static_db: SQLiteStaticDB) -> None:
+def test_get_source_stats_stops(static_db: SQLiteStaticDB) -> None:
 
     static_db.save_operators("odpt_json", [TOEI, KEIO])
     static_db.save_operators("odpt_gtfs", [RINKO])
     static_db.save_stations(TOEI.id, [TOEI_STATION])
     static_db.save_stations(RINKO.id, [RINKO_STATION])
 
-    gtfs, json = static_db.get_sources()
+    gtfs, json = static_db.get_source_stats()
 
-    assert (gtfs.id, gtfs.operator_count, gtfs.station_count, gtfs.pole_count) == ("odpt_gtfs", 1, 1, 2)
-    assert (json.id, json.operator_count, json.station_count, json.pole_count) == ("odpt_json", 2, 1, 2)
+    assert (gtfs.source.id, gtfs.operator_count, gtfs.station_count, gtfs.pole_count) == ("odpt_gtfs", 1, 1, 2)
+    assert (json.source.id, json.operator_count, json.station_count, json.pole_count) == ("odpt_json", 2, 1, 2)
 
 def test_empty_at_first(static_db: SQLiteStaticDB) -> None:
 

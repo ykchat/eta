@@ -4,7 +4,7 @@ import sqlite3
 from typing import Self
 
 from eta import config
-from eta.models import Source, Operator, Station, Pole
+from eta.models import SourceStats, Operator, Station, Pole
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
@@ -48,20 +48,21 @@ DROP TABLE IF EXISTS poles;
 DROP TABLE IF EXISTS updates;
 """
 
-GET_SOURCES_SQL = """
+GET_SOURCE_STATS_SQL = """
 SELECT
-    updates.source_id,
+    ids.source_id,
+    sources.start_on,
+    sources.updated_at,
     COUNT(DISTINCT operators.id),
     COUNT(DISTINCT stations.id),
-    COUNT(poles.id),
-    updates.updated_at
-FROM updates
-    LEFT JOIN operators ON operators.source_id = updates.source_id
+    COUNT(poles.id)
+FROM (SELECT source_id FROM operators UNION SELECT id FROM sources) AS ids
+    LEFT JOIN sources ON sources.id = ids.source_id
+    LEFT JOIN operators ON operators.source_id = ids.source_id
     LEFT JOIN stations ON stations.operator_id = operators.id
     LEFT JOIN poles ON poles.station_id = stations.id
-WHERE updates.table_name = 'operators'
-GROUP BY updates.source_id
-ORDER BY updates.source_id
+GROUP BY ids.source_id
+ORDER BY ids.source_id
 """
 
 class SQLiteStaticDB:
@@ -98,19 +99,19 @@ class SQLiteStaticDB:
 
         return row[0]
 
-    def get_sources(self) -> list[Source]:
+    def get_source_stats(self) -> list[SourceStats]:
 
-        sources = self._connection.execute(GET_SOURCES_SQL).fetchall()
+        sources = self._connection.execute(GET_SOURCE_STATS_SQL).fetchall()
 
         return [
-                Source.model_validate({
-                    "id": id,
+                SourceStats.model_validate({
+                    "source": {"id": id, "start_on": start_on, "updated_at": updated_at},
                     "operator_count": operator_count,
                     "station_count": station_count,
                     "pole_count": pole_count,
                     "updated_at": updated_at
                 })
-                for id, operator_count, station_count, pole_count, updated_at in sources
+                for id, start_on, updated_at, operator_count, station_count, pole_count in sources
             ]
 
     def get_operator_by_id(self: Self, operator_id: str) -> Operator:

@@ -7,7 +7,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.markup import escape
 
-from eta.models import Source, Operator, Station, Pole
+from eta.models import SourceStats, Operator, Station, Pole
 from eta.errors import ConfigError
 
 console = Console()
@@ -34,7 +34,7 @@ def handle_errors[**P, T](command: Callable[P, T]) -> Callable[P, T]:
 
     return wrapper
 
-def show_sources(sources: list[Source]) -> None:
+def show_sources(sources: list[SourceStats]) -> None:
 
     table = Table(
         title=f"取得元: {len(sources)} 件",
@@ -47,13 +47,13 @@ def show_sources(sources: list[Source]) -> None:
     table.add_column("標柱数", justify="right")
     table.add_column("更新日時")
 
-    for source in sources:
-        updated_at = source.updated_at.astimezone().strftime("%Y-%m-%d %H:%M") if source.updated_at else "-"
+    for stats in sources:
+        updated_at = stats.source.updated_at.astimezone().strftime("%Y-%m-%d %H:%M") if stats.source.updated_at else "-"
         table.add_row(
-            escape(source.id),
-            str(source.operator_count),
-            str(source.station_count),
-            str(source.pole_count),
+            escape(stats.source.id),
+            str(stats.operator_count),
+            str(stats.station_count),
+            str(stats.pole_count),
             updated_at
         )
 
