@@ -4,7 +4,9 @@ from contextlib import closing
 import pytest
 
 from eta import config
+from eta.models import Source, StaticBundle
 from eta.storage.sqlite import SQLiteStaticDB, SQLITE_FILE_NAME
+
 from tests.constants import TOEI, KEIO, RINKO, TOEI_STATION, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
 
 RINKO_STATION_WITHOUT_POLES = RINKO_STATION.model_copy(update={"poles": []})
@@ -50,6 +52,53 @@ def test_get_source_stats_stops(static_db: SQLiteStaticDB) -> None:
 
     assert (gtfs.source.id, gtfs.operator_count, gtfs.station_count, gtfs.pole_count) == ("odpt_gtfs", 1, 1, 2)
     assert (json.source.id, json.operator_count, json.station_count, json.pole_count) == ("odpt_json", 2, 1, 2)
+
+def test_save_source_bundle(static_db: SQLiteStaticDB) -> None:
+
+    static_db.save_source_bundle(StaticBundle(
+        source = Source(id="odpt_gtfs", start_on="20261101"),
+        operators = [RINKO],
+        stations = {RINKO.id: [RINKO_STATION]},
+    ))
+
+    assert static_db.get_operators("odpt_gtfs") == [RINKO]
+    assert static_db.get_stations() == [RINKO_STATION_WITHOUT_POLES]
+ 
+    stats = static_db.get_source_stats()[0]
+    assert stats.source.start_on == "20261101"
+    assert stats.source.updated_at is not None
+
+def test_save_source_bundle_removes_missing_operators(static_db: SQLiteStaticDB) -> None:
+
+    static_db.save_source_bundle(StaticBundle(
+        source = Source(id="odpt_json"),
+        operators = [TOEI, KEIO],
+        stations = {TOEI.id: [TOEI_STATION], KEIO.id: []},
+    ))
+    static_db.save_source_bundle(StaticBundle(    # 都営がいなくなった
+        source = Source(id="odpt_json"),
+        operators = [KEIO],
+        stations = {KEIO.id: []},
+    ))
+
+    assert static_db.get_operators("odpt_json") == [KEIO]
+    assert static_db.get_stations() == []    # いなくなった事業者の停留所も消える
+
+def test_save_operator_bundle_keeps_other_operators(static_db: SQLiteStaticDB) -> None:
+
+    static_db.save_source_bundle(StaticBundle(
+        source = Source(id="odpt_json"),
+        operators = [TOEI, KEIO],
+        stations = {TOEI.id: [TOEI_STATION], KEIO.id: []},
+    ))
+    static_db.save_operator_bundle(StaticBundle(    # 京王だけを更新する
+        source = Source(id="odpt_json"),
+        operators = [KEIO],
+        stations = {KEIO.id: []},
+    ))
+
+    assert static_db.get_operators("odpt_json") == [KEIO, TOEI]    # 指定していない事業者は残る
+    assert static_db.get_stations() == [TOEI_STATION.model_copy(update={"poles": []})]
 
 def test_empty_at_first(static_db: SQLiteStaticDB) -> None:
 

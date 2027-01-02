@@ -4,7 +4,7 @@ import sqlite3
 from typing import Self
 
 from eta import config
-from eta.models import SourceStats, Operator, Station, Pole
+from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundle
 
 SQLITE_FILE_NAME = "eta.sqlite3"
 
@@ -114,6 +114,37 @@ class SQLiteStaticDB:
                 for id, start_on, updated_at, operator_count, station_count, pole_count in sources
             ]
 
+    def save_source_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        for operator in self.get_operators(bundle.source.id):
+            self._delete_stations(operator.id)    # いなくなった事業者の停留所も消す
+        self._delete_operators(bundle.source.id)
+
+        self._insert_operators(bundle.source.id, bundle.operators)
+        for operator_id, stations in bundle.stations.items():
+            self._insert_stations(operator_id, stations)
+
+        self._save_source(bundle.source)
+
+    def save_operator_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        for operator in bundle.operators:
+            self._delete_operator(operator.id)
+        self._insert_operators(bundle.source.id, bundle.operators)
+
+        for operator_id, stations in bundle.stations.items():
+            self._delete_stations(operator_id)
+            self._insert_stations(operator_id, stations)
+
+        self._save_source(bundle.source)
+
+    def _save_source(self: Self, source: Source) -> None:
+
+        self._connection.execute(
+            "INSERT OR REPLACE INTO sources (id, start_on, updated_at) VALUES (?, ?, ?)",
+            (source.id, source.start_on, datetime.now(timezone.utc).isoformat()),
+        )    
+
     def get_operator_by_id(self: Self, operator_id: str) -> Operator:
 
         row = self._connection.execute(
@@ -156,17 +187,28 @@ class SQLiteStaticDB:
 
     def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
 
-        self._connection.execute("DELETE FROM operators WHERE source_id = ?", (source_id,))
-
-        self._connection.executemany(
-            "INSERT INTO operators (id, source_id, operator) VALUES (?, ?, ?)",
-            [(operator.id, source_id, operator.model_dump_json()) for operator in operators],
-        )
+        self._delete_operators(source_id)
+        self._insert_operators(source_id, operators)
 
         self._connection.execute(
             "INSERT OR REPLACE INTO updates (table_name, source_id, updated_at) VALUES ('operators', ?, ?)",
             (source_id, datetime.now(timezone.utc).isoformat()),
         )
+
+    def _delete_operators(self: Self, source_id: str) -> None:
+
+        self._connection.execute("DELETE FROM operators WHERE source_id = ?", (source_id,))
+
+    def _delete_operator(self: Self, operator_id: str) -> None:
+
+        self._connection.execute("DELETE FROM operators WHERE id = ?", (operator_id,))
+
+    def _insert_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
+
+        self._connection.executemany(
+            "INSERT INTO operators (id, source_id, operator) VALUES (?, ?, ?)",
+            [(operator.id, source_id, operator.model_dump_json()) for operator in operators],
+        )        
 
     def get_station_by_name(self: Self, station_name: str) -> Station:
 
@@ -216,8 +258,15 @@ class SQLiteStaticDB:
 
     def save_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
 
+        self._delete_stations(operator_id)
+        self._insert_stations(operator_id, stations)
+
+    def _delete_stations(self: Self, operator_id: str) -> None:
+
         self._connection.execute("DELETE FROM stations WHERE operator_id = ?", (operator_id,))
         self._connection.execute("DELETE FROM poles WHERE operator_id = ?", (operator_id,))
+
+    def _insert_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
 
         station_rows: list[tuple[str, str, str]] = []
         pole_rows: list[tuple[str, str, str, str]] = []
