@@ -1,4 +1,4 @@
-from eta.models import Operator, Station, Pole
+from eta.models import Source, Operator, Station, Pole, StaticBundle
 
 # 事業者
 
@@ -68,3 +68,7 @@ RINKO_STATION = Station(
         titles={"ja": "川崎駅前", "en": "Kawasaki Sta.", "ja-Hrkt": "かわさきえきまえ"},
         poles=[RINKO_POLE_1, RINKO_POLE_2],
     )
+
+# 取得元毎の静的データ
+TOEI_BUNDLE = StaticBundle(source=Source(id="odpt_json"), operators=[TOEI], stations={TOEI.id: [TOEI_STATION]})
+RINKO_BUNDLE = StaticBundle(source=Source(id="odpt_gtfs"), operators=[RINKO], stations={RINKO.id: [RINKO_STATION]})

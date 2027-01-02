@@ -81,18 +81,6 @@ class SQLiteStaticDB:
 
         return self._connection
 
-    def get_source_id(self: Self, operator: Operator) -> str:
-
-        row = self._connection.execute(
-                "SELECT source_id FROM operators WHERE id = ?",
-                (operator.id,),
-            )   .fetchone()
-
-        if row is None:
-            raise KeyError(operator.id)
-
-        return row[0]
-
     def get_source_stats(self) -> list[SourceStats]:
 
         sources = self._connection.execute(GET_SOURCE_STATS_SQL).fetchall()
@@ -150,18 +138,6 @@ class SQLiteStaticDB:
 
         return Operator.model_validate_json(row[0])
 
-    def get_operator_by_name(self: Self, operator_name: str) -> Operator:
-
-        row = self._connection.execute(
-                "SELECT operator FROM operators WHERE json_extract(operator, '$.name') = ?",
-                (operator_name,),
-            ).fetchone()
-
-        if row is None:
-            raise KeyError(operator_name)
-
-        return Operator.model_validate_json(row[0])
-
     def get_operators(self: Self, source_id: str | None = None) -> list[Operator]:
 
         if source_id is None:
@@ -178,11 +154,6 @@ class SQLiteStaticDB:
                 Operator.model_validate_json(row[0])
                 for row in rows
             ]
-
-    def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
-
-        self._delete_operators(source_id)
-        self._insert_operators(source_id, operators)
 
     def _delete_operators(self: Self, source_id: str) -> None:
 
@@ -244,11 +215,6 @@ class SQLiteStaticDB:
                 Pole.model_validate_json(row[0])
                 for row in rows
             ]
-
-    def save_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
-
-        self._delete_stations(operator_id)
-        self._insert_stations(operator_id, stations)
 
     def _delete_stations(self: Self, operator_id: str) -> None:
 

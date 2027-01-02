@@ -6,7 +6,7 @@ from eta import services
 from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundle
 from eta.providers.odpt.client import ODPTClient
 
-from tests.constants import TOEI, KEIO, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
+from tests.constants import TOEI, KEIO, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2, RINKO_BUNDLE
 
 pytestmark = pytest.mark.anyio
 
@@ -59,14 +59,6 @@ class FakeStaticDB:
         self.stations_by_operator: dict[str, list[Station]] = {}
         self.sources_by_id: dict[str, Source] = {}
 
-    def get_source_id(self: Self, operator: Operator) -> str:
-
-        for source_id, operators in self.operators_by_source.items():
-            if operator in operators:
-                return source_id
-
-        raise KeyError(operator.id)
-
     def get_source_stats(self: Self) -> list[SourceStats]:
 
         return [
@@ -101,15 +93,6 @@ class FakeStaticDB:
 
         raise KeyError(operator_id)
 
-    def get_operator_by_name(self: Self, operator_name: str) -> Operator:
-
-        for operators in self.operators_by_source.values():
-            for operator in operators:
-                if operator.name == operator_name:
-                    return operator
-
-        raise KeyError(operator_name)
-
     def get_operators(self: Self, source_id: str | None = None) -> list[Operator]:
 
         if source_id is not None:
@@ -120,10 +103,6 @@ class FakeStaticDB:
             operators.extend(source_operators)
 
         return operators
-
-    def save_operators(self: Self, source_id: str, operators: list[Operator]) -> None:
-
-        self.operators_by_source[source_id] = operators
 
     def get_station_by_name(self: Self, station_name: str) -> Station:
 
@@ -156,10 +135,6 @@ class FakeStaticDB:
                 return list(station.poles)
 
         return []
-
-    def save_stations(self: Self, operator_id: str, stations: list[Station]) -> None:
-
-        self.stations_by_operator[operator_id] = stations
 
 class FakeContext:
 
@@ -253,7 +228,7 @@ async def test_get_operators_by_id() -> None:
 async def test_get_station_by_name() -> None:
 
     context = FakeContext()
-    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
+    context.static_db().save_source_bundle(RINKO_BUNDLE)
 
     assert await services.get_station_by_name(context, RINKO_STATION.name) == RINKO_STATION
 
@@ -275,21 +250,21 @@ async def test_get_station_by_unknown_name() -> None:
 async def test_get_stations(query: str | None, expected: list[Station]) -> None:
 
     context = FakeContext()
-    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
+    context.static_db().save_source_bundle(RINKO_BUNDLE)
 
     assert await services.get_stations(context, query) == expected
 
 async def test_get_pole_counts() -> None:
 
     context = FakeContext()
-    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
+    context.static_db().save_source_bundle(RINKO_BUNDLE)
 
     assert await services.get_pole_counts(context) == {RINKO_STATION.id: 2}
 
 async def test_get_poles() -> None:
 
     context = FakeContext()
-    context.static_db().save_stations(RINKO.id, [RINKO_STATION])
+    context.static_db().save_source_bundle(RINKO_BUNDLE)
 
     assert await services.get_poles(context, RINKO_STATION) == [RINKO_POLE_1, RINKO_POLE_2]
 
@@ -300,6 +275,6 @@ async def test_get_poles_in_order() -> None:
     pole_no = RINKO_POLE_1.model_copy(update={"id": "no_platform", "name": "no_platform", "platform": None})
 
     context = FakeContext()
-    context.static_db().save_stations(RINKO.id, [RINKO_STATION.model_copy(update={"poles": [pole_no, pole_10, pole_2]})])
+    context.static_db().save_source_bundle(RINKO_BUNDLE.model_copy(update={"stations": {RINKO.id: [RINKO_STATION.model_copy(update={"poles": [pole_no, pole_10, pole_2]})]}}))
 
     assert await services.get_poles(context, RINKO_STATION) == [pole_2, pole_10, pole_no]
