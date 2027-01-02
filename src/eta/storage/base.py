@@ -1,12 +1,16 @@
 from typing import Self, Protocol
 
-from eta.models import SourceStats, Operator, Station, Pole
+from eta.models import SourceStats, Operator, Station, Pole, StaticBundle
 
 class StaticDB(Protocol):
 
     def get_source_id(self: Self, operator: Operator) -> str: ...
 
     def get_source_stats(self: Self) -> list[SourceStats]: ...
+
+    def save_source_bundle(self: Self, bundle: StaticBundle) -> None: ...
+
+    def save_operator_bundle(self: Self, bundle: StaticBundle) -> None: ...
 
     def get_operator_by_id(self: Self, operator_id: str) -> Operator: ...
 

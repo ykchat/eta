@@ -57,6 +57,7 @@ class FakeStaticDB:
 
         self.operators_by_source = operators_by_source or {}
         self.stations_by_operator: dict[str, list[Station]] = {}
+        self.sources_by_id: dict[str, Source] = {}
 
     def get_source_id(self: Self, operator: Operator) -> str:
 
@@ -72,6 +73,24 @@ class FakeStaticDB:
             SourceStats(source=Source(id=source_id), operator_count=len(operators))
             for source_id, operators in self.operators_by_source.items()
         ]
+
+    def save_source_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        for operator in self.operators_by_source.get(bundle.source.id, []):
+            self.stations_by_operator.pop(operator.id, None)    # いなくなった事業者の停留所も消す
+
+        self.operators_by_source[bundle.source.id] = bundle.operators
+        self.stations_by_operator |= bundle.stations
+        self.sources_by_id[bundle.source.id] = bundle.source
+
+    def save_operator_bundle(self: Self, bundle: StaticBundle) -> None:
+
+        operator_ids = {operator.id for operator in bundle.operators}
+        other_operators = [operator for operator in self.operators_by_source.get(bundle.source.id, []) if operator.id not in operator_ids]
+
+        self.operators_by_source[bundle.source.id] = other_operators + bundle.operators
+        self.stations_by_operator |= bundle.stations
+        self.sources_by_id[bundle.source.id] = bundle.source
 
     def get_operator_by_id(self: Self, operator_id: str) -> Operator:
 
