@@ -3,7 +3,7 @@ from typing import Self
 import pytest
 
 from eta import services
-from eta.models import Source, SourceStats, Operator, Station, Pole
+from eta.models import Source, SourceStats, Operator, Station, Pole, StaticBundle
 from eta.providers.odpt.client import ODPTClient
 
 from tests.constants import TOEI, RINKO, RINKO_STATION, RINKO_POLE_1, RINKO_POLE_2
@@ -14,6 +14,7 @@ class FakeProvider:
 
     def __init__(self: Self, client: ODPTClient | None = None, source_id: str = "", operators: list[Operator] | None = None, stations: list[Station] | None = None) -> None:
 
+        self._source_id = source_id
         self._operators = operators or []
         self._stations = stations or []
 
@@ -21,6 +22,22 @@ class FakeProvider:
     def source_ids(cls: type[Self]) -> list[str]:
 
         return []
+
+    async def get_bundle(self: Self, operator_name: str | None = None) -> StaticBundle:
+
+        operators = self._operators
+        if operator_name is not None:
+            operators = [operator for operator in operators if operator.name == operator_name]
+            if len(operators) == 0:
+                raise KeyError(operator_name)
+
+        stations = await self.get_stations(operators)
+
+        return StaticBundle(
+            source = Source(id=self._source_id),
+            operators = operators,
+            stations = stations,
+        )    
 
     async def get_operators(self: Self) -> list[Operator]:
 
@@ -130,8 +147,8 @@ class FakeContext:
     def __init__(self: Self, operators: dict[str, list[Operator]] | None = None) -> None:
 
         self._providers = {
-                "odpt_json": FakeProvider(operators=[TOEI]),
-                "odpt_gtfs": FakeProvider(operators=[RINKO], stations=[RINKO_STATION])
+                "odpt_json": FakeProvider(source_id="odpt_json", operators=[TOEI]),
+                "odpt_gtfs": FakeProvider(source_id="odpt_gtfs", operators=[RINKO], stations=[RINKO_STATION])
             }
         self._static_db = FakeStaticDB(operators)
 
